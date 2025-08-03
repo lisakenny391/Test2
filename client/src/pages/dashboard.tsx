@@ -9,6 +9,7 @@ import QuickActions from "@/components/QuickActions";
 import TransactionHistory from "@/components/TransactionHistory";
 import SystemLogs from "@/components/SystemLogs";
 import SecuritySettings from "@/components/SecuritySettings";
+import TransferExplanation from "@/components/TransferExplanation";
 import PrivateKeyModal from "@/components/PrivateKeyModal";
 import NetworkSwitcher from "@/components/NetworkSwitcher";
 import UserMenu from "@/components/UserMenu";
@@ -187,6 +188,7 @@ export default function Dashboard() {
           {/* Center Column - Wallet Status */}
           <div className="lg:col-span-1 space-y-6">
             <WalletStatus onShowPrivateKey={handleShowPrivateKey} />
+            <TransferExplanation />
             <TransferFlow />
             <QuickActions />
           </div>

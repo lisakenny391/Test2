@@ -18,6 +18,7 @@ interface NetworkSwitcherProps {
 
 export default function NetworkSwitcher({ onNetworkChange }: NetworkSwitcherProps) {
   const [selectedNetwork, setSelectedNetwork] = useState<string>('monad');
+  const [isNetworkSwitching, setIsNetworkSwitching] = useState(false);
   
   const { data: connectionStatus } = useQuery({
     queryKey: ['/api/blockchain/status'],
@@ -28,11 +29,16 @@ export default function NetworkSwitcher({ onNetworkChange }: NetworkSwitcherProp
   const currentNetwork = web3Service.getCurrentNetwork();
 
   const handleNetworkChange = async (networkKey: string) => {
+    if (isNetworkSwitching) return; // Prevent multiple simultaneous switches
+    
     try {
+      setIsNetworkSwitching(true);
       setSelectedNetwork(networkKey);
+      
+      // Switch client-side network first
       web3Service.switchNetwork(networkKey);
       
-      // Also switch the server network to keep them in sync
+      // Then switch server network to keep them in sync
       const response = await fetch('/api/network/switch', {
         method: 'POST',
         headers: {
@@ -44,17 +50,35 @@ export default function NetworkSwitcher({ onNetworkChange }: NetworkSwitcherProp
       if (response.ok) {
         console.log(`Successfully switched both client and server to ${networkKey} network`);
         
-        // Force refresh wallet balances after network switch
-        setTimeout(() => {
-          window.location.reload();
-        }, 1000);
+        // Invalidate queries to refresh data without page reload
+        const { queryClient } = await import('@/lib/queryClient');
+        queryClient.invalidateQueries({ queryKey: ['wallets'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/blockchain/status'] });
+        queryClient.invalidateQueries({ queryKey: ['transfer-config'] });
+        
+        // Force balance refresh after network switch
+        try {
+          await fetch('/api/wallets/refresh-balances', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: 'default_user' }),
+          });
+        } catch (error) {
+          console.error('Failed to refresh balances:', error);
+        }
+        
+        onNetworkChange?.(networkKey);
       } else {
         console.error('Failed to switch server network');
+        // Revert client network if server switch failed
+        const currentNetworkKey = networkKey === 'monad' ? 'somnia' : 'monad';
+        web3Service.switchNetwork(currentNetworkKey);
+        setSelectedNetwork(currentNetworkKey);
       }
-      
-      onNetworkChange?.(networkKey);
     } catch (error) {
       console.error('Network switch failed:', error);
+    } finally {
+      setIsNetworkSwitching(false);
     }
   };
 
@@ -84,7 +108,8 @@ export default function NetworkSwitcher({ onNetworkChange }: NetworkSwitcherProp
           <DropdownMenuTrigger asChild>
             <Button 
               variant="outline" 
-              className="w-full justify-between bg-gray-700 border-gray-600 hover:bg-gray-600"
+              disabled={isNetworkSwitching}
+              className="w-full justify-between bg-gray-700 border-gray-600 hover:bg-gray-600 disabled:opacity-50"
             >
               <div className="flex items-center space-x-3">
                 <span className="text-xl">{currentNetwork.logo}</span>
