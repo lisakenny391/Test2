@@ -19,9 +19,12 @@ export default function AuthGuard({ children }: AuthGuardProps) {
   useEffect(() => {
     // Check if user has a stored username
     const storedUsername = localStorage.getItem("walletUsername");
-    if (storedUsername) {
+    if (storedUsername && storedUsername.length > 0 && storedUsername !== "oneshotsx") {
       setUsername(storedUsername);
       setIsAuthenticated(true);
+    } else {
+      // Clear any invalid usernames
+      localStorage.removeItem("walletUsername");
     }
     setIsLoading(false);
   }, []);
@@ -79,7 +82,7 @@ export default function AuthGuard({ children }: AuthGuardProps) {
               Multi-Chain Wallet
             </CardTitle>
             <CardDescription>
-              Enter your username to access persistent wallets and automated transfers
+              Enter a username to access your persistent wallet dashboard with automated transfers
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -95,7 +98,7 @@ export default function AuthGuard({ children }: AuthGuardProps) {
                   autoFocus
                 />
               </div>
-              <Button type="submit" className="w-full">
+              <Button type="submit" className="w-full" data-testid="button-access-dashboard">
                 Access Dashboard
               </Button>
             </form>
