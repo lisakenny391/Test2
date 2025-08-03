@@ -6,6 +6,7 @@ import { Info, Eye, ExternalLink, RefreshCw } from "lucide-react";
 import { web3Service } from "@/lib/web3";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useUsername } from "@/hooks/useUsername";
 
 interface WalletStatusProps {
   onShowPrivateKey?: (walletId: string, walletName: string) => void;
@@ -14,8 +15,16 @@ interface WalletStatusProps {
 export default function WalletStatus({ onShowPrivateKey }: WalletStatusProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { username } = useUsername();
+  
   const { data: wallets } = useQuery({
-    queryKey: ["/api/wallets"],
+    queryKey: ["wallets", username],
+    queryFn: async () => {
+      if (!username) return [];
+      const response = await apiRequest("GET", `/api/wallets/${username}`);
+      return response.json();
+    },
+    enabled: !!username,
     refetchInterval: 10000,
   });
 
@@ -25,8 +34,9 @@ export default function WalletStatus({ onShowPrivateKey }: WalletStatusProps) {
 
   const refreshBalance = async (address: string) => {
     try {
-      await apiRequest("POST", "/api/wallets/refresh-balance", { address });
-      queryClient.invalidateQueries({ queryKey: ["/api/wallets"] });
+      if (!username) throw new Error("Username required");
+      await apiRequest("POST", "/api/wallets/refresh/balance", { username });
+      queryClient.invalidateQueries({ queryKey: ["wallets", username] });
       toast({
         title: "Balance Refreshed",
         description: `Updated balance for ${web3Service.formatAddress(address)}`,

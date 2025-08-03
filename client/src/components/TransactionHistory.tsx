@@ -5,12 +5,21 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { History, Download, ExternalLink } from "lucide-react";
 import { web3Service } from "@/lib/web3";
 import { useToast } from "@/hooks/use-toast";
+import { useUsername } from "@/hooks/useUsername";
+import { apiRequest } from "@/lib/queryClient";
 
 export default function TransactionHistory() {
   const { toast } = useToast();
+  const { username } = useUsername();
 
   const { data: transactions } = useQuery({
-    queryKey: ["/api/transactions"],
+    queryKey: ["transactions", username],
+    queryFn: async () => {
+      if (!username) return [];
+      const response = await apiRequest("GET", `/api/transactions/${username}`);
+      return response.json();
+    },
+    enabled: !!username,
     refetchInterval: 10000,
   });
 

@@ -17,10 +17,12 @@ import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, ArrowLeftRight, Wifi, MessageCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useUsername } from "@/hooks/useUsername";
 import { Link } from "wouter";
 
 export default function Dashboard() {
   const { toast } = useToast();
+  const { username } = useUsername();
   const [privateKeyModal, setPrivateKeyModal] = useState<{
     isOpen: boolean;
     walletId: string | null;
@@ -63,7 +65,8 @@ export default function Dashboard() {
 
   const handleEmergencyStop = async () => {
     try {
-      await apiRequest("POST", "/api/transfers/emergency-stop");
+      if (!username) throw new Error("Username required");
+      await apiRequest("POST", "/api/transfers/emergency-stop", { username });
       toast({
         title: "Emergency Stop Activated",
         description: "All automated transfers have been halted.",
