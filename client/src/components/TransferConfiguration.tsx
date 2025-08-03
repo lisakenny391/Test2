@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Settings } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { useUsername } from "@/hooks/useUsername";
+// Removed username authentication
 import { web3Service } from "@/lib/web3";
 
 interface ConfigForm {
@@ -21,16 +21,14 @@ interface ConfigForm {
 export default function TransferConfiguration() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { username } = useUsername();
+  const username = 'default_user'; // No authentication needed
 
   const { data: config } = useQuery({
     queryKey: ["transfer-config", username],
     queryFn: async () => {
-      if (!username) return null;
       const response = await apiRequest("GET", `/api/transfer-config/${username}`);
       return response.json();
     },
-    enabled: !!username,
   });
 
   const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<ConfigForm>({
@@ -53,7 +51,6 @@ export default function TransferConfiguration() {
 
   const updateConfigMutation = useMutation({
     mutationFn: async (data: ConfigForm) => {
-      if (!username) throw new Error("Username required");
       const response = await apiRequest("POST", "/api/transfer-config", { ...data, username });
       return response.json();
     },

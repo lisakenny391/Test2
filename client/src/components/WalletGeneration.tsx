@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Wallet, Plus } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { useUsername } from "@/hooks/useUsername";
+// Removed username authentication
 
 export default function WalletGeneration() {
   const [generatedKeys, setGeneratedKeys] = useState<{
@@ -14,11 +14,11 @@ export default function WalletGeneration() {
   } | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { username } = useUsername();
+  const username = 'default_user'; // No authentication needed
 
   const generateMutation = useMutation({
     mutationFn: async () => {
-      if (!username) throw new Error("Username required");
+      // No authentication needed - using default user
       const response = await apiRequest("POST", "/api/wallets/generate", { username });
       return response.json();
     },

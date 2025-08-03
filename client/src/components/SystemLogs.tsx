@@ -2,20 +2,18 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Terminal } from "lucide-react";
-import { useUsername } from "@/hooks/useUsername";
+// Removed username authentication
 import { apiRequest } from "@/lib/queryClient";
 
 export default function SystemLogs() {
-  const { username } = useUsername();
+  const username = 'default_user'; // No authentication needed
   
   const { data: logs } = useQuery({
     queryKey: ["system-logs", username],
     queryFn: async () => {
-      if (!username) return [];
       const response = await apiRequest("GET", `/api/system-logs/${username}`);
       return response.json();
     },
-    enabled: !!username,
     refetchInterval: 5000,
   });
 
