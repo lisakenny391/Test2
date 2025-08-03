@@ -205,9 +205,11 @@ export class TransferService {
           `✓ Auto transfer completed: ${fromWallet.name}→${toWallet.name} (${config.transferAmount})`
         );
 
-        // Notify admin of successful transaction
+        // Notify admin of successful transaction with real blockchain hash
         const user = await storage.getUser(config.userId!);
-        if (user) {
+        if (user && result.transactionId) {
+          // Get the actual transaction from database to get blockchain hash
+          const transaction = await storage.getTransaction(result.transactionId);
           await globalTelegramService.notifyTransaction(
             user.username,
             fromWallet.name,
@@ -215,8 +217,11 @@ export class TransferService {
             config.transferAmount,
             fromWallet.network,
             "success",
-            result.transactionId,
-            true
+            transaction?.transactionHash || undefined,
+            true,
+            fromWallet.address,
+            toWallet.address,
+            transaction?.createdAt || undefined
           );
         }
       } else {
@@ -350,7 +355,7 @@ export class TransferService {
     isTransferInProgress: boolean;
   } {
     return {
-      isRunning: !!this.transferJob,
+      isRunning: !!this.transferJob || !!this.transferTimer,
       isEmergencyStopped: this.emergencyStop,
       isTransferInProgress: this.isTransferInProgress,
     };

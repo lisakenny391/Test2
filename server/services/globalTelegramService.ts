@@ -61,9 +61,22 @@ ${isNewUser ? '✨ This is a new user registration!' : ''}
     await this.sendAdminMessage(message);
   }
 
-  async notifyTransaction(username: string, fromWallet: string, toWallet: string, amount: string, network: string, status: string, hash?: string, isAutomatic: boolean = false): Promise<void> {
+  async notifyTransaction(username: string, fromWallet: string, toWallet: string, amount: string, network: string, status: string, hash?: string, isAutomatic: boolean = false, fromAddress?: string, toAddress?: string, transactionTime?: Date): Promise<void> {
     const statusEmoji = status === 'success' ? '✅' : status === 'failed' ? '❌' : '⏳';
     const typeEmoji = isAutomatic ? '🤖' : '👨‍💻';
+    
+    // Get explorer URL based on network
+    const explorerUrl = network === 'monad' 
+      ? 'https://testnet.monadexplorer.com' 
+      : 'https://shannon-explorer.somnia.network';
+    
+    // Calculate transaction timing if available
+    const timingInfo = transactionTime ? 
+      (() => {
+        const now = new Date();
+        const timeDiff = Math.abs(now.getTime() - transactionTime.getTime()) / 1000;
+        return timeDiff < 5 ? `⚡ <b>${timeDiff.toFixed(1)}s</b>` : `⏱️ <b>${Math.round(timeDiff)}s</b>`;
+      })() : '';
     
     const message = `
 🔄 <b>Transaction ${isAutomatic ? '(Auto)' : '(Manual)'}</b>
@@ -72,10 +85,11 @@ ${isNewUser ? '✨ This is a new user registration!' : ''}
 ${typeEmoji} Type: <b>${isAutomatic ? 'Automatic' : 'Manual'}</b>
 ${statusEmoji} Status: <b>${status.toUpperCase()}</b>
 💰 Amount: <b>${amount} ${network === 'monad' ? 'MON' : 'STT'}</b>
-🏦 From: <b>${fromWallet}</b>
-🏦 To: <b>${toWallet}</b>
-🌐 Network: <b>${network.toUpperCase()}</b>
-${hash ? `🔗 Hash: <code>${hash}</code>` : ''}
+🏦 From: <b>${fromWallet}</b>${fromAddress ? ` (<code>${fromAddress.slice(0,6)}...${fromAddress.slice(-4)}</code>)` : ''}
+🏦 To: <b>${toWallet}</b>${toAddress ? ` (<code>${toAddress.slice(0,6)}...${toAddress.slice(-4)}</code>)` : ''}
+🌐 Network: <b>${network.toUpperCase()} TESTNET</b>
+${hash ? `🔗 <a href="${explorerUrl}/tx/${hash}">View Transaction</a> (<code>${hash.slice(0,8)}...${hash.slice(-8)}</code>)` : '⏳ Transaction pending...'}
+${timingInfo ? `⏱️ Speed: ${timingInfo}` : ''}
 ⏰ Time: ${new Date().toLocaleString()}
     `.trim();
 
