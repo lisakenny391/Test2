@@ -1,30 +1,12 @@
-import { useState, useEffect } from 'react';
-
+// Simple hook that always returns a default username
 export function useUsername() {
-  const [username, setUsername] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    const storedUsername = localStorage.getItem('wallet_username');
-    setUsername(storedUsername);
-    setIsLoading(false);
-  }, []);
-
-  const updateUsername = (newUsername: string) => {
-    localStorage.setItem('wallet_username', newUsername);
-    setUsername(newUsername);
-  };
-
-  const clearUsername = () => {
-    localStorage.removeItem('wallet_username');
-    setUsername(null);
-  };
-
+  const username = 'default_user';
+  
   return {
     username,
-    isLoading,
-    updateUsername,
-    clearUsername,
-    isAuthenticated: !!username
+    isLoading: false,
+    updateUsername: () => {},
+    clearUsername: () => {},
+    isAuthenticated: true
   };
 }

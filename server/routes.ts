@@ -55,10 +55,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/wallets/:username", async (req, res) => {
     try {
       const { username } = req.params;
-      const user = await storage.getUserByUsername(username);
+      let user = await storage.getUserByUsername(username);
       
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
       }
       
       const wallets = await storage.getWallets(user.id);
@@ -259,10 +260,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/transactions/:username", async (req, res) => {
     try {
       const { username } = req.params;
-      const user = await storage.getUserByUsername(username);
+      let user = await storage.getUserByUsername(username);
       
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
       }
       
       const transactions = await storage.getTransactions(user.id);
@@ -332,10 +334,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/transfer-config/:username", async (req, res) => {
     try {
       const { username } = req.params;
-      const user = await storage.getUserByUsername(username);
+      let user = await storage.getUserByUsername(username);
       
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
       }
       
       const config = await storage.getTransferConfig(user.id);
@@ -571,10 +574,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/system-logs/:username", async (req, res) => {
     try {
       const { username } = req.params;
-      const user = await storage.getUserByUsername(username);
+      let user = await storage.getUserByUsername(username);
       
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
       }
       
       const logs = await storage.getSystemLogs(user.id);

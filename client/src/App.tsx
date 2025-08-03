@@ -7,20 +7,18 @@ import { encryption } from "./lib/encryption";
 import Dashboard from "@/pages/dashboard";
 import TelegramSettings from "@/pages/TelegramSettings";
 import NotFound from "@/pages/not-found";
-import AuthGuard from "@/components/AuthGuard";
+// Removed AuthGuard - direct access to application
 
 // Initialize encryption session
 encryption.initializeSession();
 
 function Router() {
   return (
-    <AuthGuard>
-      <Switch>
-        <Route path="/" component={Dashboard} />
-        <Route path="/telegram" component={TelegramSettings} />
-        <Route component={NotFound} />
-      </Switch>
-    </AuthGuard>
+    <Switch>
+      <Route path="/" component={Dashboard} />
+      <Route path="/telegram" component={TelegramSettings} />
+      <Route component={NotFound} />
+    </Switch>
   );
 }
 
