@@ -32,8 +32,25 @@ export default function NetworkSwitcher({ onNetworkChange }: NetworkSwitcherProp
       setSelectedNetwork(networkKey);
       web3Service.switchNetwork(networkKey);
       
-      // Network switching is handled client-side
-      console.log(`Switched to ${networkKey} network`);
+      // Also switch the server network to keep them in sync
+      const response = await fetch('/api/network/switch', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ network: networkKey }),
+      });
+      
+      if (response.ok) {
+        console.log(`Successfully switched both client and server to ${networkKey} network`);
+        
+        // Force refresh wallet balances after network switch
+        setTimeout(() => {
+          window.location.reload();
+        }, 1000);
+      } else {
+        console.error('Failed to switch server network');
+      }
       
       onNetworkChange?.(networkKey);
     } catch (error) {

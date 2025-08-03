@@ -110,12 +110,12 @@ export default function TransferConfiguration() {
               {...register("intervalSeconds", { 
                 required: "Interval is required",
                 min: {
-                  value: 0.5,
-                  message: "Minimum interval is 0.5 seconds"
+                  value: 0.2,
+                  message: "Minimum interval is 0.2 seconds"
                 }
               })}
               type="number"
-              min="0.5"
+              min="0.2"
               step="0.1"
               placeholder="1.0"
               className="bg-gray-700 border-gray-600 text-white placeholder-gray-400"

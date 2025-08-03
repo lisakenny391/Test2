@@ -5,6 +5,8 @@ This is a multi-blockchain wallet auto-transfer application supporting both Mona
 # User Preferences
 
 Preferred communication style: Simple, everyday language.
+Minimum transfer interval: 0.2 seconds (200ms)
+Default network: User switches between Monad and Somnia testnets as needed
 
 # System Architecture
 
@@ -53,6 +55,26 @@ Preferred communication style: Simple, everyday language.
 - **Shared Schema**: Single source of truth for data models between client and server
 - **Service Layer**: Separated business logic (WalletService, TransferService)
 - **Repository Pattern**: Storage abstraction with in-memory fallback
+
+# Recent Changes (August 2025)
+
+## Network Synchronization Fixes
+- Fixed critical bug where frontend and backend networks were not synchronized during switching
+- Enhanced NetworkSwitcher component to automatically sync server network state
+- Added automatic wallet balance refresh when switching networks
+- Improved error handling for blockchain connections with proper timeouts
+
+## Transfer System Enhancements  
+- Reduced minimum transfer interval to 0.2 seconds (200ms) as requested
+- Enhanced transfer service to support sub-second intervals using setTimeout for <1000ms
+- Fixed balance refresh mechanism to update wallets on current network
+- Added comprehensive balance refresh API endpoint
+
+## User Experience Improvements
+- Added copy-to-clipboard functionality for wallet addresses
+- Enhanced wallet status display with network-specific currency labels
+- Improved balance refresh with proper API endpoint routing
+- Added visual feedback for address copying and balance updates
 - **Component Composition**: Modular React components with clear separation of concerns
 - **Error Boundaries**: Comprehensive error handling and user feedback
 

@@ -378,6 +378,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/wallets/refresh-balances", async (req, res) => {
+    try {
+      const { username } = req.body;
+      
+      if (!username) {
+        return res.status(400).json({ message: "Username is required" });
+      }
+      
+      let user = await storage.getUserByUsername(username);
+      if (!user) {
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
+      }
+
+      // Force refresh wallet balances
+      await transferService.updateWalletBalances();
+      
+      res.json({ success: true, message: "Balances refreshed successfully" });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   // Transfer config routes
   app.get("/api/transfer-config/:username", async (req, res) => {
     try {
@@ -574,6 +597,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: `Switched to ${walletService.getCurrentNetwork().name}`,
         metadata: { network, chainId: walletService.getCurrentNetwork().chainId },
       });
+
+      // Force refresh wallet balances after network switch
+      await transferService.updateWalletBalances();
       
       res.json({ 
         success: true, 

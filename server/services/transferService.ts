@@ -23,7 +23,7 @@ export class TransferService {
 
       // Handle sub-second intervals by converting to milliseconds if needed
       const intervalSeconds = parseFloat(config.intervalSeconds.toString());
-      const intervalMs = Math.max(500, Math.round(intervalSeconds * 1000)); // Min 500ms
+      const intervalMs = Math.max(200, Math.round(intervalSeconds * 1000)); // Min 200ms (0.2 seconds)
       
       if (intervalMs < 1000) {
         // Use timer for sub-second intervals
@@ -294,17 +294,22 @@ export class TransferService {
       const wallets = await storage.getWallets();
       
       for (const wallet of wallets) {
-        console.log(`Fetching balance for wallet ${wallet.name} (${wallet.address}) on ${wallet.network}`);
+        console.log(`Fetching balance for wallet ${wallet.name} (${wallet.address}) on current network`);
         
-        // Switch to wallet's network before getting balance
-        walletService.switchNetwork(wallet.network);
+        // Use current server network instead of wallet.network to get accurate balance
+        const currentNetwork = walletService.getCurrentNetwork().name.toLowerCase();
+        console.log(`Current server network: ${currentNetwork}`);
+        
         const balance = await walletService.getBalance(wallet.address);
         
-        console.log(`Balance for ${wallet.name}: ${balance}`);
-        await storage.updateWallet(wallet.id, { balance });
+        console.log(`Balance for ${wallet.name}: ${balance} ${walletService.getCurrentNetwork().currency}`);
+        await storage.updateWallet(wallet.id, { 
+          balance,
+          network: currentNetwork // Update wallet network to match current network
+        });
       }
       
-      await this.logSystem("info", "Wallet balances updated successfully");
+      await this.logSystem("info", `Wallet balances updated successfully on ${walletService.getCurrentNetwork().name}`);
     } catch (error: any) {
       console.error("Balance update failed:", error);
       await this.logSystem("error", `Failed to update balances: ${error.message}`);

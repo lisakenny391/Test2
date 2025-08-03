@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Info, Eye, ExternalLink, RefreshCw } from "lucide-react";
+import { Info, Eye, ExternalLink, RefreshCw, Copy, CopyCheck } from "lucide-react";
 import { web3Service } from "@/lib/web3";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -33,7 +33,7 @@ export default function WalletStatus({ onShowPrivateKey }: WalletStatusProps) {
   const refreshBalance = async (address: string) => {
     try {
       // No authentication needed - using default user
-      await apiRequest("POST", "/api/wallets/refresh/balance", { username });
+      await apiRequest("POST", "/api/wallets/refresh-balances", { username });
       queryClient.invalidateQueries({ queryKey: ["wallets", username] });
       toast({
         title: "Balance Refreshed",
@@ -43,6 +43,22 @@ export default function WalletStatus({ onShowPrivateKey }: WalletStatusProps) {
       toast({
         title: "Refresh Failed",
         description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const copyAddress = async (address: string) => {
+    try {
+      await navigator.clipboard.writeText(address);
+      toast({
+        title: "Address Copied",
+        description: "Wallet address copied to clipboard",
+      });
+    } catch (error) {
+      toast({
+        title: "Copy Failed",
+        description: "Failed to copy address to clipboard",
         variant: "destructive",
       });
     }
@@ -62,15 +78,26 @@ export default function WalletStatus({ onShowPrivateKey }: WalletStatusProps) {
               {wallet?.address ? web3Service.formatAddress(wallet.address) : "N/A"}
             </span>
             {wallet?.address && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => web3Service.openInExplorer('address', wallet.address)}
-                className="text-primary hover:text-blue-300 p-1 h-auto"
-                title={`View on ${web3Service.getCurrentNetwork().name} Explorer`}
-              >
-                <ExternalLink className="w-3 h-3" />
-              </Button>
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => copyAddress(wallet.address)}
+                  className="text-primary hover:text-blue-300 p-1 h-auto"
+                  title="Copy full address"
+                >
+                  <Copy className="w-3 h-3" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => web3Service.openInExplorer('address', wallet.address)}
+                  className="text-primary hover:text-blue-300 p-1 h-auto"
+                  title={`View on ${web3Service.getCurrentNetwork().name} Explorer`}
+                >
+                  <ExternalLink className="w-3 h-3" />
+                </Button>
+              </>
             )}
           </div>
         </div>
