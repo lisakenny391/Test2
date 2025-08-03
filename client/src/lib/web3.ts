@@ -6,7 +6,7 @@ const MONAD_RPC_URLS = [
   "https://monad-testnet.drpc.org"
 ];
 
-const MONAD_EXPLORER_URL = "https://testnet-explorer.monad.xyz";
+const MONAD_EXPLORER_URL = "https://testnet.monadexplorer.com";
 const MONAD_CHAIN_ID = 10143;
 
 export class Web3Service {
