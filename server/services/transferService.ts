@@ -5,6 +5,7 @@ import * as cron from "node-cron";
 
 export class TransferService {
   private transferJob: cron.ScheduledTask | null = null;
+  private transferTimer: NodeJS.Timeout | null = null;
   private isTransferInProgress = false;
   private emergencyStop = false;
 
@@ -20,15 +21,35 @@ export class TransferService {
         this.transferJob.stop();
       }
 
-      const cronExpression = `*/${config.intervalSeconds} * * * * *`;
+      // Handle sub-second intervals by converting to milliseconds if needed
+      const intervalSeconds = parseFloat(config.intervalSeconds.toString());
+      const intervalMs = Math.max(500, Math.round(intervalSeconds * 1000)); // Min 500ms
       
-      this.transferJob = cron.schedule(cronExpression, async () => {
-        if (this.isTransferInProgress || this.emergencyStop) return;
+      if (intervalMs < 1000) {
+        // Use timer for sub-second intervals
+        const runTransfer = async () => {
+          if (this.isTransferInProgress || this.emergencyStop) {
+            this.transferTimer = setTimeout(runTransfer, intervalMs);
+            return;
+          }
+          
+          await this.executeAutomaticTransfer();
+          this.transferTimer = setTimeout(runTransfer, intervalMs);
+        };
         
-        await this.executeAutomaticTransfer();
-      });
+        this.transferTimer = setTimeout(runTransfer, intervalMs);
+      } else {
+        // Use cron for intervals >= 1 second
+        const cronExpression = `*/${Math.round(intervalMs / 1000)} * * * * *`;
+        
+        this.transferJob = cron.schedule(cronExpression, async () => {
+          if (this.isTransferInProgress || this.emergencyStop) return;
+          
+          await this.executeAutomaticTransfer();
+        });
 
-      this.transferJob.start();
+        this.transferJob.start();
+      }
       await this.logSystem("success", `Auto transfer started with ${config.intervalSeconds}s interval`);
       return true;
     } catch (error: any) {
@@ -41,6 +62,10 @@ export class TransferService {
     if (this.transferJob) {
       this.transferJob.stop();
       this.transferJob = null;
+    }
+    if (this.transferTimer) {
+      clearTimeout(this.transferTimer);
+      this.transferTimer = null;
     }
     await this.logSystem("info", "Auto transfer stopped");
   }

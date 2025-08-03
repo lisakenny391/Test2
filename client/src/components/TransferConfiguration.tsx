@@ -10,6 +10,7 @@ import { Settings } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useUsername } from "@/hooks/useUsername";
+import { web3Service } from "@/lib/web3";
 
 interface ConfigForm {
   transferAmount: string;
@@ -89,7 +90,7 @@ export default function TransferConfiguration() {
       <CardContent>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div>
-            <Label className="text-gray-300 mb-2">Transfer Amount (MON)</Label>
+            <Label className="text-gray-300 mb-2">Transfer Amount ({web3Service.getCurrentNetwork().currency})</Label>
             <Input
               {...register("transferAmount", { 
                 required: "Amount is required",
@@ -112,13 +113,14 @@ export default function TransferConfiguration() {
               {...register("intervalSeconds", { 
                 required: "Interval is required",
                 min: {
-                  value: 10,
-                  message: "Minimum interval is 10 seconds"
+                  value: 0.5,
+                  message: "Minimum interval is 0.5 seconds"
                 }
               })}
               type="number"
-              min="10"
-              placeholder="60"
+              min="0.5"
+              step="0.1"
+              placeholder="1.0"
               className="bg-gray-700 border-gray-600 text-white placeholder-gray-400"
             />
             {errors.intervalSeconds && (
