@@ -20,8 +20,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication
   setupAuth(app);
 
-  // Authentication routes
-  app.post("/api/auth/login", async (req, res) => {
+  // Simple user registration route (no sessions)
+  app.post("/api/auth/register-user", async (req, res) => {
     try {
       const { username } = req.body;
       
@@ -45,42 +45,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Update last login
       await storage.updateUser(user.id, { lastLoginAt: new Date() });
 
-      // Set session and save it
-      (req.session as any).userId = user.id;
-      console.log('Setting session userId:', user.id, 'Session ID:', req.sessionID);
-      
-      // Force session save before responding
-      req.session.save((err) => {
-        if (err) {
-          console.error('Session save error:', err);
-          return res.status(500).json({ message: "Session save failed" });
-        }
-        console.log('Session saved successfully for user:', user.id);
-        res.json({ user: { id: user.id, username: user.username } });
-      });
+      res.json({ user: { id: user.id, username: user.username } });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
   });
 
-  app.post("/api/auth/logout", (req, res) => {
-    req.session.destroy((err) => {
-      if (err) {
-        return res.status(500).json({ message: "Could not log out" });
-      }
-      res.json({ message: "Logged out successfully" });
-    });
-  });
-
-  app.get("/api/auth/user", requireAuth, async (req, res) => {
-    const user = (req as any).user;
-    res.json({ id: user.id, username: user.username });
-  });
-
-  // Wallet routes (protected)
-  app.get("/api/wallets", requireAuth, async (req, res) => {
+  // Wallet routes (username-based)
+  app.get("/api/wallets/:username", async (req, res) => {
     try {
-      const user = (req as any).user;
+      const { username } = req.params;
+      const user = await storage.getUserByUsername(username);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
       const wallets = await storage.getWallets(user.id);
       res.json(wallets);
     } catch (error: any) {
@@ -88,10 +68,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/wallets/generate", requireAuth, async (req, res) => {
+  app.post("/api/wallets/generate", async (req, res) => {
     try {
-      const user = (req as any).user;
-      const { network = "monad" } = req.body;
+      const { username, network = "monad" } = req.body;
+      
+      if (!username) {
+        return res.status(400).json({ message: "Username is required" });
+      }
+      
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
 
       // Generate two wallets
       const walletAData = walletService.generateWallet();
@@ -224,10 +212,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/wallets/:id/private-key", requireAuth, async (req, res) => {
+  app.post("/api/wallets/:id/private-key", async (req, res) => {
     try {
+      const { username } = req.body;
+      
+      if (!username) {
+        return res.status(400).json({ message: "Username is required" });
+      }
+      
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
       const wallet = await storage.getWallet(req.params.id);
-      if (!wallet) {
+      if (!wallet || wallet.userId !== user.id) {
         return res.status(404).json({ message: "Wallet not found" });
       }
 

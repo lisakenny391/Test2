@@ -4,7 +4,7 @@ import TelegramBot from 'node-telegram-bot-api';
 export class GlobalTelegramService {
   private bot: TelegramBot | null = null;
   private readonly botToken = '7832197481:AAFK-1-TsD3WDrFLXvMLOpCs1n2HycqzmFc';
-  private readonly adminChatId = '7013439166';
+  private readonly adminChatId = '-1002766471265';
 
   constructor() {
     this.initializeBot();

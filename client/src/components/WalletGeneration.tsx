@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Wallet, Plus } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useUsername } from "@/hooks/useUsername";
 
 export default function WalletGeneration() {
   const [generatedKeys, setGeneratedKeys] = useState<{
@@ -13,16 +14,17 @@ export default function WalletGeneration() {
   } | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { username } = useUsername();
 
   const generateMutation = useMutation({
     mutationFn: async () => {
-      const response = await apiRequest("POST", "/api/wallets/generate");
+      if (!username) throw new Error("Username required");
+      const response = await apiRequest("POST", "/api/wallets/generate", { username });
       return response.json();
     },
     onSuccess: (data) => {
       setGeneratedKeys(data);
-      queryClient.invalidateQueries({ queryKey: ["/api/wallets"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/system-logs"] });
+      queryClient.invalidateQueries({ queryKey: ["wallets", username] });
       toast({
         title: "Wallets Generated",
         description: "New wallet pair created successfully. Save your private keys!",
