@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +12,7 @@ export default function Login() {
   const [username, setUsername] = useState("");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const loginMutation = useMutation({
     mutationFn: async (username: string) => {
@@ -23,6 +24,8 @@ export default function Login() {
         title: "Success",
         description: "Logged in successfully!",
       });
+      // Invalidate auth query to refresh user state
+      queryClient.invalidateQueries({ queryKey: ["auth", "user"] });
       setLocation("/");
     },
     onError: (error: any) => {
