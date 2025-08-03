@@ -45,10 +45,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Update last login
       await storage.updateUser(user.id, { lastLoginAt: new Date() });
 
-      // Set session
+      // Set session and save it
       (req.session as any).userId = user.id;
-
-      res.json({ user: { id: user.id, username: user.username } });
+      console.log('Setting session userId:', user.id, 'Session ID:', req.sessionID);
+      
+      // Force session save before responding
+      req.session.save((err) => {
+        if (err) {
+          console.error('Session save error:', err);
+          return res.status(500).json({ message: "Session save failed" });
+        }
+        console.log('Session saved successfully for user:', user.id);
+        res.json({ user: { id: user.id, username: user.username } });
+      });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }

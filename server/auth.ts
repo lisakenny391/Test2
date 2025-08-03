@@ -18,10 +18,12 @@ export function getSession() {
     store: sessionStore,
     resave: false,
     saveUninitialized: false,
+    name: 'sessionId',
     cookie: {
       httpOnly: true,
       secure: false, // Set to true in production with HTTPS
       maxAge: sessionTtl,
+      sameSite: 'lax'
     },
   });
 }
@@ -33,16 +35,20 @@ export function setupAuth(app: Express) {
 
 export const requireAuth: RequestHandler = async (req, res, next) => {
   const userId = (req.session as any)?.userId;
+  console.log('Auth check - Session ID:', req.sessionID, 'User ID:', userId);
   
   if (!userId) {
+    console.log('No userId in session, returning 401');
     return res.status(401).json({ message: 'Authentication required' });
   }
 
   const user = await storage.getUser(userId);
   if (!user) {
+    console.log('User not found for ID:', userId);
     return res.status(401).json({ message: 'User not found' });
   }
 
+  console.log('Auth successful for user:', user.username);
   (req as any).user = user;
   next();
 };
