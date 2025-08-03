@@ -140,10 +140,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/wallets/import", requireAuth, async (req, res) => {
+  app.post("/api/wallets/import", async (req, res) => {
     try {
-      const user = (req as any).user;
-      const { privateKeyA, privateKeyB, network = "monad" } = req.body;
+      const { username, privateKeyA, privateKeyB, network = "monad" } = req.body;
+      
+      if (!username) {
+        return res.status(400).json({ message: "Username is required" });
+      }
+      
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
 
       if (!walletService.validatePrivateKey(privateKeyA) || !walletService.validatePrivateKey(privateKeyB)) {
         return res.status(400).json({ message: "Invalid private keys" });
@@ -201,9 +209,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/wallets/refresh/balance", requireAuth, async (req, res) => {
+  app.post("/api/wallets/refresh/balance", async (req, res) => {
     try {
-      const user = (req as any).user;
+      const { username } = req.body;
+      
+      if (!username) {
+        return res.status(400).json({ message: "Username is required" });
+      }
+      
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
       await transferService.updateWalletBalances();
       const wallets = await storage.getWallets(user.id);
       res.json(wallets);
@@ -238,9 +256,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Transaction routes
-  app.get("/api/transactions", requireAuth, async (req, res) => {
+  app.get("/api/transactions/:username", async (req, res) => {
     try {
-      const user = (req as any).user;
+      const { username } = req.params;
+      const user = await storage.getUserByUsername(username);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
       const transactions = await storage.getTransactions(user.id);
       res.json(transactions);
     } catch (error: any) {
@@ -248,10 +272,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/transactions/manual", requireAuth, async (req, res) => {
+  app.post("/api/transactions/manual", async (req, res) => {
     try {
-      const user = (req as any).user;
-      const { fromWalletId, toAddress, amount } = req.body;
+      const { username, fromWalletId, toAddress, amount } = req.body;
+      
+      if (!username) {
+        return res.status(400).json({ message: "Username is required" });
+      }
+      
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
 
       const fromWallet = await storage.getWallet(fromWalletId);
       const toWallet = await storage.getWalletByAddress(toAddress);
@@ -297,9 +329,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Transfer config routes
-  app.get("/api/transfer-config", requireAuth, async (req, res) => {
+  app.get("/api/transfer-config/:username", async (req, res) => {
     try {
-      const user = (req as any).user;
+      const { username } = req.params;
+      const user = await storage.getUserByUsername(username);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
       const config = await storage.getTransferConfig(user.id);
       res.json(config);
     } catch (error: any) {
@@ -307,10 +345,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/transfer-config", requireAuth, async (req, res) => {
+  app.post("/api/transfer-config", async (req, res) => {
     try {
-      const user = (req as any).user;
-      const { transferAmount, intervalSeconds, isAutoTransferEnabled, network = "monad" } = req.body;
+      const { username, transferAmount, intervalSeconds, isAutoTransferEnabled, network = "monad" } = req.body;
+      
+      if (!username) {
+        return res.status(400).json({ message: "Username is required" });
+      }
+      
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
       
       const existing = await storage.getTransferConfig(user.id);
       
@@ -359,9 +405,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Transfer control routes
-  app.post("/api/transfers/start", requireAuth, async (req, res) => {
+  app.post("/api/transfers/start", async (req, res) => {
     try {
-      const user = (req as any).user;
+      const { username } = req.body;
+      
+      if (!username) {
+        return res.status(400).json({ message: "Username is required" });
+      }
+      
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
       const success = await transferService.startAutoTransfer();
       res.json({ success });
     } catch (error: any) {
@@ -369,9 +425,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/transfers/stop", requireAuth, async (req, res) => {
+  app.post("/api/transfers/stop", async (req, res) => {
     try {
-      const user = (req as any).user;
+      const { username } = req.body;
+      
+      if (!username) {
+        return res.status(400).json({ message: "Username is required" });
+      }
+      
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
       await transferService.stopAutoTransfer();
       res.json({ success: true });
     } catch (error: any) {
@@ -379,9 +445,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/transfers/emergency-stop", requireAuth, async (req, res) => {
+  app.post("/api/transfers/emergency-stop", async (req, res) => {
     try {
-      const user = (req as any).user;
+      const { username } = req.body;
+      
+      if (!username) {
+        return res.status(400).json({ message: "Username is required" });
+      }
+      
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
       await transferService.emergencyStopTransfers();
       await globalTelegramService.notifyEmergencyStop(user.username);
       res.json({ success: true });
@@ -492,9 +568,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // System logs routes
-  app.get("/api/system-logs", requireAuth, async (req, res) => {
+  app.get("/api/system-logs/:username", async (req, res) => {
     try {
-      const user = (req as any).user;
+      const { username } = req.params;
+      const user = await storage.getUserByUsername(username);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
       const logs = await storage.getSystemLogs(user.id);
       res.json(logs);
     } catch (error: any) {
@@ -502,9 +584,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/system-logs", requireAuth, async (req, res) => {
+  app.delete("/api/system-logs/:username", async (req, res) => {
     try {
-      const user = (req as any).user;
+      const { username } = req.params;
+      const user = await storage.getUserByUsername(username);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
       await storage.clearSystemLogs(user.id);
       res.json({ success: true });
     } catch (error: any) {
@@ -512,67 +600,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Telegram settings routes
-  app.get("/api/telegram/settings", requireAuth, async (req, res) => {
+  // Telegram settings routes (simplified for global service)
+  app.get("/api/telegram/settings/:username", async (req, res) => {
     try {
-      const user = (req as any).user;
-      const settings = await storage.getTelegramSettings(user.id);
-      res.json(settings || {
-        userId: user.id,
-        enabled: false,
+      res.json({
+        enabled: true,
         notifyTransactions: true,
         notifyErrors: true,
-        notifyBalanceUpdates: false,
+        notifyBalanceUpdates: true,
+        message: "Using global Telegram service"
       });
-    } catch (error: any) {
-      res.status(500).json({ message: error.message });
-    }
-  });
-
-  app.post("/api/telegram/settings", requireAuth, async (req, res) => {
-    try {
-      const user = (req as any).user;
-      const { botToken, chatId, enabled, notifyTransactions, notifyErrors, notifyBalanceUpdates } = req.body;
-
-      const existing = await storage.getTelegramSettings(user.id);
-      
-      if (existing) {
-        const updated = await storage.updateTelegramSettings(user.id, {
-          botToken,
-          chatId,
-          enabled,
-          notifyTransactions,
-          notifyErrors,
-          notifyBalanceUpdates,
-        });
-        res.json(updated);
-      } else {
-        const created = await storage.createTelegramSettings({
-          userId: user.id,
-          botToken,
-          chatId,
-          enabled,
-          notifyTransactions,
-          notifyErrors,
-          notifyBalanceUpdates,
-        });
-        res.json(created);
-      }
-
-      // Initialize bot if enabled
-      if (enabled && botToken) {
-        await telegramService.initializeBot(user.id);
-      }
-    } catch (error: any) {
-      res.status(500).json({ message: error.message });
-    }
-  });
-
-  app.post("/api/telegram/test", requireAuth, async (req, res) => {
-    try {
-      const user = (req as any).user;
-      const success = await telegramService.testConnection(user.id);
-      res.json({ success });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
