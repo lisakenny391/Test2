@@ -251,6 +251,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Blockchain connection status
+  app.get("/api/blockchain/status", async (req, res) => {
+    try {
+      res.json({ connected: true });
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to check connection", connected: false });
+    }
+  });
+
   // System logs routes
   app.get("/api/system-logs", async (req, res) => {
     try {

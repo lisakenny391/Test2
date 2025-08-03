@@ -8,6 +8,8 @@ export const wallets = pgTable("wallets", {
   address: text("address").notNull().unique(),
   encryptedPrivateKey: text("encrypted_private_key").notNull(),
   name: text("name").notNull(), // "Wallet A" or "Wallet B"
+  network: text("network").notNull().default("monad"), // "monad" or "somnia"
+  chainId: numeric("chain_id", { precision: 10, scale: 0 }).notNull().default("10143"), // 10143 for Monad, 50312 for Somnia
   balance: numeric("balance", { precision: 18, scale: 8 }).default("0"),
   isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at").defaultNow(),
@@ -18,6 +20,8 @@ export const transactions = pgTable("transactions", {
   fromAddress: text("from_address").notNull(),
   toAddress: text("to_address").notNull(),
   amount: numeric("amount", { precision: 18, scale: 8 }).notNull(),
+  network: text("network").notNull().default("monad"), // "monad" or "somnia"
+  chainId: numeric("chain_id", { precision: 10, scale: 0 }).notNull().default("10143"),
   transactionHash: text("transaction_hash"),
   status: text("status").notNull(), // "pending", "success", "failed"
   direction: text("direction").notNull(), // "A_TO_B", "B_TO_A"
@@ -31,6 +35,7 @@ export const transferConfig = pgTable("transfer_config", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   transferAmount: numeric("transfer_amount", { precision: 18, scale: 8 }).notNull(),
   intervalSeconds: numeric("interval_seconds", { precision: 10, scale: 0 }).notNull(),
+  network: text("network").notNull().default("monad"), // "monad" or "somnia"
   isAutoTransferEnabled: boolean("is_auto_transfer_enabled").default(false),
   nextTransferDirection: text("next_transfer_direction").notNull(), // "A_TO_B", "B_TO_A"
   lastTransferAt: timestamp("last_transfer_at"),

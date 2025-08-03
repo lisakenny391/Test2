@@ -1,16 +1,46 @@
 import { ethers } from "ethers";
 
-const MONAD_RPC_URLS = [
-  "https://testnet-rpc.monad.xyz",
-  "https://rpc.ankr.com/monad_testnet", 
-  "https://monad-testnet.drpc.org"
-];
+export interface NetworkConfig {
+  name: string;
+  chainId: number;
+  currency: string;
+  rpcUrls: string[];
+  explorerUrl: string;
+  logo: string;
+  testnet: boolean;
+}
 
-const MONAD_EXPLORER_URL = "https://testnet.monadexplorer.com";
-const MONAD_CHAIN_ID = 10143;
+export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
+  monad: {
+    name: "Monad Testnet",
+    chainId: 10143,
+    currency: "MON",
+    rpcUrls: [
+      "https://testnet-rpc.monad.xyz",
+      "https://rpc.ankr.com/monad_testnet", 
+      "https://monad-testnet.drpc.org"
+    ],
+    explorerUrl: "https://testnet.monadexplorer.com",
+    logo: "🔷",
+    testnet: true
+  },
+  somnia: {
+    name: "Somnia Testnet",
+    chainId: 50312,
+    currency: "STT",
+    rpcUrls: [
+      "https://dream-rpc.somnia.network",
+      "https://rpc.ankr.com/somnia_testnet/6e3fd81558cf77b928b06b38e9409b4677b637118114e83364486294d5ff4811"
+    ],
+    explorerUrl: "https://shannon-explorer.somnia.network",
+    logo: "🌟", 
+    testnet: true
+  }
+};
 
 export class Web3Service {
   private provider: ethers.JsonRpcProvider;
+  private currentNetwork: string = 'monad';
   private currentRpcIndex = 0;
 
   constructor() {
@@ -18,23 +48,42 @@ export class Web3Service {
   }
 
   private createProvider(): ethers.JsonRpcProvider {
-    const rpcUrl = import.meta.env.VITE_MONAD_RPC_URL || MONAD_RPC_URLS[this.currentRpcIndex];
-    return new ethers.JsonRpcProvider(rpcUrl, MONAD_CHAIN_ID);
+    const network = SUPPORTED_NETWORKS[this.currentNetwork];
+    const rpcUrl = network.rpcUrls[this.currentRpcIndex];
+    return new ethers.JsonRpcProvider(rpcUrl, network.chainId);
   }
 
   private async tryNextRpc(): Promise<void> {
-    this.currentRpcIndex = (this.currentRpcIndex + 1) % MONAD_RPC_URLS.length;
+    const network = SUPPORTED_NETWORKS[this.currentNetwork];
+    this.currentRpcIndex = (this.currentRpcIndex + 1) % network.rpcUrls.length;
     this.provider = this.createProvider();
   }
 
+  switchNetwork(networkKey: string): void {
+    if (SUPPORTED_NETWORKS[networkKey]) {
+      this.currentNetwork = networkKey;
+      this.currentRpcIndex = 0;
+      this.provider = this.createProvider();
+    }
+  }
+
+  getCurrentNetwork(): NetworkConfig {
+    return SUPPORTED_NETWORKS[this.currentNetwork];
+  }
+
+  getAllNetworks(): NetworkConfig[] {
+    return Object.values(SUPPORTED_NETWORKS);
+  }
+
   async isConnected(): Promise<boolean> {
+    const currentNetwork = SUPPORTED_NETWORKS[this.currentNetwork];
     let attempts = 0;
-    const maxAttempts = MONAD_RPC_URLS.length;
+    const maxAttempts = currentNetwork.rpcUrls.length;
     
     while (attempts < maxAttempts) {
       try {
         const network = await this.provider.getNetwork();
-        if (network.chainId === BigInt(MONAD_CHAIN_ID)) {
+        if (network.chainId === BigInt(currentNetwork.chainId)) {
           return true;
         }
       } catch (error) {
@@ -82,13 +131,14 @@ export class Web3Service {
   }
 
   getExplorerUrl(type: 'tx' | 'address', value: string): string {
+    const network = SUPPORTED_NETWORKS[this.currentNetwork];
     switch (type) {
       case 'tx':
-        return `${MONAD_EXPLORER_URL}/tx/${value}`;
+        return `${network.explorerUrl}/tx/${value}`;
       case 'address':
-        return `${MONAD_EXPLORER_URL}/address/${value}`;
+        return `${network.explorerUrl}/address/${value}`;
       default:
-        return MONAD_EXPLORER_URL;
+        return network.explorerUrl;
     }
   }
 
@@ -98,14 +148,16 @@ export class Web3Service {
   }
 
   getCurrentRpcUrl(): string {
-    return MONAD_RPC_URLS[this.currentRpcIndex];
+    const network = SUPPORTED_NETWORKS[this.currentNetwork];
+    return network.rpcUrls[this.currentRpcIndex];
   }
 
   getChainInfo(): { chainId: number; currency: string; explorerUrl: string } {
+    const network = SUPPORTED_NETWORKS[this.currentNetwork];
     return {
-      chainId: MONAD_CHAIN_ID,
-      currency: 'MON',
-      explorerUrl: MONAD_EXPLORER_URL
+      chainId: network.chainId,
+      currency: network.currency,
+      explorerUrl: network.explorerUrl
     };
   }
 }

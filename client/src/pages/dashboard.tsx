@@ -10,6 +10,7 @@ import TransactionHistory from "@/components/TransactionHistory";
 import SystemLogs from "@/components/SystemLogs";
 import SecuritySettings from "@/components/SecuritySettings";
 import PrivateKeyModal from "@/components/PrivateKeyModal";
+import NetworkSwitcher from "@/components/NetworkSwitcher";
 import { web3Service } from "@/lib/web3";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -83,7 +84,10 @@ export default function Dashboard() {
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center">
               <ArrowLeftRight className="text-primary text-2xl mr-3" />
-              <h1 className="text-xl font-bold">Monad Auto Transfer</h1>
+              <div>
+                <h1 className="text-xl font-bold">Multi-Chain Auto Transfer</h1>
+                <p className="text-xs text-gray-400">Monad & Somnia Testnet Support</p>
+              </div>
             </div>
             <div className="flex items-center space-x-4">
               <div className="flex items-center space-x-2">
@@ -92,7 +96,8 @@ export default function Dashboard() {
                 }`}></div>
                 <div className="text-sm text-gray-300">
                   <div className="flex items-center space-x-1">
-                    <span className="font-semibold text-primary">Monad Testnet</span>
+                    <span className="text-lg">{web3Service.getCurrentNetwork().logo}</span>
+                    <span className="font-semibold text-primary">{web3Service.getCurrentNetwork().name}</span>
                     <span className="text-xs text-gray-400">
                       (ChainID: {web3Service.getChainInfo().chainId})
                     </span>
@@ -115,20 +120,27 @@ export default function Dashboard() {
         </div>
       </header>
 
-      {/* Network Info Banner */}
-      <div className="bg-primary text-white p-3">
+      {/* Dynamic Network Info Banner */}
+      <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white p-3">
         <div className="max-w-7xl mx-auto flex items-center justify-between text-sm">
           <div className="flex items-center space-x-4">
-            <span className="bg-white text-primary px-2 py-1 rounded font-medium">TESTNET</span>
+            <span className="bg-white text-gray-800 px-2 py-1 rounded font-medium">
+              {web3Service.getCurrentNetwork().testnet ? 'TESTNET' : 'MAINNET'}
+            </span>
+            <span className="flex items-center space-x-1">
+              <span className="text-lg">{web3Service.getCurrentNetwork().logo}</span>
+              <span>{web3Service.getCurrentNetwork().name}</span>
+            </span>
             <span>Chain ID: {web3Service.getChainInfo().chainId}</span>
             <span>Currency: {web3Service.getChainInfo().currency}</span>
-            <span>RPC: {web3Service.getCurrentRpcUrl()}</span>
+            <span className="hidden md:inline">RPC: {web3Service.getCurrentRpcUrl().split('//')[1]?.split('/')[0]}</span>
           </div>
           <button 
             onClick={() => window.open(web3Service.getChainInfo().explorerUrl, '_blank')}
-            className="hover:underline"
+            className="hover:underline flex items-center space-x-1"
           >
-            View Explorer →
+            <span>View Explorer</span>
+            <span>→</span>
           </button>
         </div>
       </div>
@@ -147,8 +159,14 @@ export default function Dashboard() {
         {/* Dashboard Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           
-          {/* Left Column - Wallet Management */}
+          {/* Left Column - Network & Wallet Management */}
           <div className="lg:col-span-1 space-y-6">
+            <NetworkSwitcher onNetworkChange={(network) => {
+              toast({
+                title: "Network Switched",
+                description: `Switched to ${network === 'monad' ? 'Monad' : 'Somnia'} testnet`,
+              });
+            }} />
             <WalletGeneration />
             <PrivateKeyImport />
             <TransferConfiguration />

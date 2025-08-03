@@ -1,6 +1,6 @@
 # Overview
 
-This is a Monad blockchain wallet auto-transfer application built with a modern full-stack architecture. The system creates two cryptocurrency wallets (Wallet A and Wallet B) and enables automated transfers between them at configurable intervals. It provides a comprehensive dashboard for monitoring wallet balances, transaction history, and system logs, along with security features for private key management.
+This is a multi-blockchain wallet auto-transfer application supporting both Monad and Somnia testnets. Built with a modern full-stack architecture, the system creates two cryptocurrency wallets (Wallet A and Wallet B) and enables automated transfers between them at configurable intervals. It provides a professional dashboard with dynamic network switching, real-time balance monitoring, transaction history, and comprehensive security features for private key management.
 
 # User Preferences
 
@@ -39,11 +39,15 @@ Preferred communication style: Simple, everyday language.
 - **Client-side Security**: Additional encryption layer for temporary storage using CryptoJS
 - **Session Management**: No traditional user authentication - security focused on private key protection
 
-## Blockchain Integration
-- **Network**: Monad blockchain integration via ethers.js
-- **Wallet Generation**: Cryptographically secure wallet creation
-- **Transaction Processing**: Automated and manual transfer capabilities with gas estimation
-- **Balance Monitoring**: Real-time balance checking and updates
+## Multi-Blockchain Integration
+- **Supported Networks**: 
+  - Monad Testnet (Chain ID: 10143, Currency: MON, Explorer: https://testnet.monadexplorer.com)
+  - Somnia Testnet (Chain ID: 50312, Currency: STT, Explorer: https://shannon-explorer.somnia.network)
+- **Network Switching**: Dynamic network switching with professional UI components
+- **Wallet Generation**: Cryptographically secure wallet creation for both networks
+- **Transaction Processing**: Automated and manual transfer capabilities with gas estimation per network
+- **Balance Monitoring**: Real-time balance checking and updates across both blockchains
+- **RPC Failover**: Multiple RPC endpoints per network for enhanced reliability
 
 ## Key Design Patterns
 - **Shared Schema**: Single source of truth for data models between client and server
