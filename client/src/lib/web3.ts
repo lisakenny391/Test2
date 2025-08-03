@@ -50,7 +50,21 @@ export class Web3Service {
   private createProvider(): ethers.JsonRpcProvider {
     const network = SUPPORTED_NETWORKS[this.currentNetwork];
     const rpcUrl = network.rpcUrls[this.currentRpcIndex];
-    return new ethers.JsonRpcProvider(rpcUrl, network.chainId);
+    
+    // Create provider with timeout configurations to prevent hanging connections
+    const provider = new ethers.JsonRpcProvider(rpcUrl, network.chainId, {
+      polling: false, // Disable polling for better performance
+    });
+    
+    // Set custom timeout for provider calls (10 seconds)
+    try {
+      provider._getConnection().timeout = 10000;
+    } catch (error) {
+      // Fallback for different ethers versions
+      console.warn("Could not set provider timeout:", error);
+    }
+    
+    return provider;
   }
 
   private async tryNextRpc(): Promise<void> {

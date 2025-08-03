@@ -309,6 +309,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/transactions/send", async (req, res) => {
+    try {
+      const { username, direction, amount } = req.body;
+      
+      if (!username || !direction || !amount) {
+        return res.status(400).json({ message: "Username, direction, and amount are required" });
+      }
+      
+      let user = await storage.getUserByUsername(username);
+      if (!user) {
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
+      }
+
+      const wallets = await storage.getWallets(user.id);
+      const walletA = wallets.find(w => w.name === "Wallet A");
+      const walletB = wallets.find(w => w.name === "Wallet B");
+
+      if (!walletA || !walletB) {
+        return res.status(404).json({ message: "Wallets not found. Please generate wallets first." });
+      }
+
+      let fromWallet, toWallet;
+      if (direction === "A_TO_B") {
+        fromWallet = walletA;
+        toWallet = walletB;
+      } else if (direction === "B_TO_A") {
+        fromWallet = walletB;
+        toWallet = walletA;
+      } else {
+        return res.status(400).json({ message: "Invalid direction. Use 'A_TO_B' or 'B_TO_A'" });
+      }
+
+      const result = await transferService.executeTransfer(fromWallet.id, toWallet.address, amount, false);
+      
+      if (result.success) {
+        // Notify admin of manual transaction
+        await globalTelegramService.notifyTransaction(
+          user.username,
+          fromWallet.name,
+          toWallet.name,
+          amount,
+          fromWallet.network,
+          "success",
+          result.transactionId,
+          false
+        );
+        
+        res.json({ success: true, transactionId: result.transactionId });
+      } else {
+        // Notify admin of failed transaction
+        await globalTelegramService.notifyTransaction(
+          user.username,
+          fromWallet.name,
+          toWallet.name,
+          amount,
+          fromWallet.network,
+          "failed",
+          undefined,
+          false
+        );
+        
+        res.status(400).json({ success: false, error: result.error });
+      }
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   // Transfer config routes
   app.get("/api/transfer-config/:username", async (req, res) => {
     try {

@@ -53,7 +53,16 @@ export class WalletService {
   private createProvider(): ethers.JsonRpcProvider {
     const network = SUPPORTED_NETWORKS[this.currentNetwork];
     const rpcUrl = network.rpcUrls[this.currentRpcIndex];
-    return new ethers.JsonRpcProvider(rpcUrl, network.chainId);
+    
+    // Create provider with timeout configurations to prevent hanging connections
+    const provider = new ethers.JsonRpcProvider(rpcUrl, network.chainId, {
+      polling: false, // Disable polling for better performance
+    });
+    
+    // Set custom timeout for provider calls (10 seconds)
+    provider._getConnection().timeout = 10000;
+    
+    return provider;
   }
 
   private async tryNextRpc(): Promise<void> {
@@ -148,9 +157,16 @@ export class WalletService {
       const tx = await wallet.sendTransaction({
         to: toAddress,
         value: amountWei,
+        gasLimit: 21000, // Standard ETH transfer gas limit
       });
 
-      const receipt = await tx.wait();
+      // Wait for transaction confirmation with timeout
+      const receipt = await Promise.race([
+        tx.wait(),
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Transaction confirmation timeout after 60 seconds')), 60000)
+        )
+      ]) as any;
       
       return {
         success: true,
