@@ -109,11 +109,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         isActive: true,
       });
 
-      // Create initial transfer config with minimum 1 second interval
+      // Create initial transfer config with minimum 0.2 second interval as requested
       await storage.createTransferConfig({
         userId: user.id,
         transferAmount: "0.001",
-        intervalSeconds: "1",
+        intervalSeconds: "0.2",
         network,
         isAutoTransferEnabled: false,
         nextTransferDirection: "A_TO_B",

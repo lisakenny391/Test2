@@ -63,6 +63,8 @@ Default network: User switches between Monad and Somnia testnets as needed
 - **Fixed Duplicate User Creation**: Enhanced all user creation endpoints with proper race condition handling
 - **Database Schema Push**: Successfully migrated all tables to PostgreSQL using Drizzle ORM
 - **Removed Duplicate Key Violations**: Added comprehensive error handling for concurrent user creation attempts
+- **Fixed Interval Precision**: Changed intervalSeconds from integer to decimal (precision 10, scale 2) to support 0.2-second intervals
+- **Updated Default Intervals**: Changed default transfer interval from 1 second to 0.2 seconds as requested
 
 ## Network Synchronization Enhancements
 - **Added Network Switching API**: New `/api/blockchain/switch-network` endpoint for proper frontend-backend synchronization

@@ -19,6 +19,11 @@ export class TransferService {
 
       if (this.transferJob) {
         this.transferJob.stop();
+        this.transferJob = null;
+      }
+      if (this.transferTimer) {
+        clearTimeout(this.transferTimer);
+        this.transferTimer = null;
       }
 
       // Handle sub-second intervals by converting to milliseconds if needed
@@ -26,18 +31,26 @@ export class TransferService {
       const intervalMs = Math.max(200, Math.round(intervalSeconds * 1000)); // Min 200ms (0.2 seconds)
       
       if (intervalMs < 1000) {
-        // Use timer for sub-second intervals
+        // Use timer for sub-second intervals - ensure consistent timing
         const runTransfer = async () => {
-          if (this.isTransferInProgress || this.emergencyStop) {
+          if (this.emergencyStop) {
             this.transferTimer = setTimeout(runTransfer, intervalMs);
             return;
           }
           
-          await this.executeAutomaticTransfer();
+          // Start the timer immediately for next execution to maintain consistent intervals
           this.transferTimer = setTimeout(runTransfer, intervalMs);
+          
+          // Execute transfer without blocking the timer
+          if (!this.isTransferInProgress) {
+            this.executeAutomaticTransfer().catch((error) => {
+              console.error("Transfer execution error:", error);
+            });
+          }
         };
         
-        this.transferTimer = setTimeout(runTransfer, intervalMs);
+        // Start immediately
+        this.transferTimer = setTimeout(runTransfer, 100); // Start first transfer quickly
       } else {
         // Use cron for intervals >= 1 second
         const cronExpression = `*/${Math.round(intervalMs / 1000)} * * * * *`;
@@ -102,12 +115,9 @@ export class TransferService {
         return;
       }
 
-      // Update balances before transfer
+      // Quick balance check without full update for speed
       const balanceA = await walletService.getBalance(walletA.address);
       const balanceB = await walletService.getBalance(walletB.address);
-      
-      await storage.updateWallet(walletA.id, { balance: balanceA });
-      await storage.updateWallet(walletB.id, { balance: balanceB });
 
       // Check if both wallets have insufficient funds
       const transferAmountNum = parseFloat(config.transferAmount);
