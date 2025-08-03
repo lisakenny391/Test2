@@ -15,10 +15,8 @@ export default function Login() {
 
   const loginMutation = useMutation({
     mutationFn: async (username: string) => {
-      return await apiRequest("/api/auth/login", {
-        method: "POST",
-        body: { username },
-      });
+      const response = await apiRequest("POST", "/api/auth/login", { username });
+      return await response.json();
     },
     onSuccess: () => {
       toast({
