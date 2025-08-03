@@ -22,7 +22,9 @@ export default function PrivateKeyModal({ isOpen, onClose, walletId, walletName 
     queryKey: ["/api/wallets", walletId, "private-key"],
     queryFn: async () => {
       if (!walletId) return null;
-      const response = await apiRequest("POST", `/api/wallets/${walletId}/private-key`);
+      const response = await apiRequest("POST", `/api/wallets/${walletId}/private-key`, {
+        username: "default_user"
+      });
       return response.json();
     },
     enabled: isOpen && !!walletId,

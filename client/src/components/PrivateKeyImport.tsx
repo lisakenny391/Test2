@@ -23,12 +23,15 @@ export default function PrivateKeyImport() {
 
   const importMutation = useMutation({
     mutationFn: async (data: ImportForm) => {
-      const response = await apiRequest("POST", "/api/wallets/import", data);
+      const response = await apiRequest("POST", "/api/wallets/import", {
+        ...data,
+        username: "default_user"
+      });
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/wallets"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/system-logs"] });
+      queryClient.invalidateQueries({ queryKey: ["wallets", "default_user"] });
+      queryClient.invalidateQueries({ queryKey: ["system-logs", "default_user"] });
       reset();
       toast({
         title: "Keys Imported",

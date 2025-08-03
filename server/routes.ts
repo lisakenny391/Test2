@@ -149,9 +149,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Username is required" });
       }
       
-      const user = await storage.getUserByUsername(username);
+      let user = await storage.getUserByUsername(username);
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
       }
 
       if (!walletService.validatePrivateKey(privateKeyA) || !walletService.validatePrivateKey(privateKeyB)) {
@@ -218,9 +219,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Username is required" });
       }
       
-      const user = await storage.getUserByUsername(username);
+      let user = await storage.getUserByUsername(username);
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
       }
       
       await transferService.updateWalletBalances();
@@ -239,9 +241,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Username is required" });
       }
       
-      const user = await storage.getUserByUsername(username);
+      let user = await storage.getUserByUsername(username);
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
       }
       
       const wallet = await storage.getWallet(req.params.id);
