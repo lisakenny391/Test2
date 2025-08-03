@@ -5,17 +5,22 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { encryption } from "./lib/encryption";
 import Dashboard from "@/pages/dashboard";
+import TelegramSettings from "@/pages/TelegramSettings";
 import NotFound from "@/pages/not-found";
+import AuthGuard from "@/components/AuthGuard";
 
 // Initialize encryption session
 encryption.initializeSession();
 
 function Router() {
   return (
-    <Switch>
-      <Route path="/" component={Dashboard} />
-      <Route component={NotFound} />
-    </Switch>
+    <AuthGuard>
+      <Switch>
+        <Route path="/" component={Dashboard} />
+        <Route path="/telegram" component={TelegramSettings} />
+        <Route component={NotFound} />
+      </Switch>
+    </AuthGuard>
   );
 }
 

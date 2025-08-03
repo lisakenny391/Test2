@@ -1,174 +1,255 @@
-import { type Wallet, type InsertWallet, type Transaction, type InsertTransaction, type TransferConfig, type InsertTransferConfig, type SystemLog, type InsertSystemLog } from "@shared/schema";
+import { 
+  type User, type InsertUser,
+  type Wallet, type InsertWallet, 
+  type Transaction, type InsertTransaction, 
+  type TransferConfig, type InsertTransferConfig, 
+  type SystemLog, type InsertSystemLog,
+  type TelegramSettings, type InsertTelegramSettings,
+  users, wallets, transactions, transferConfig, systemLogs, telegramSettings
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, desc } from "drizzle-orm";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
+  // User operations
+  getUser(id: string): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+  updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
+
   // Wallet operations
-  getWallets(): Promise<Wallet[]>;
+  getWallets(userId: string): Promise<Wallet[]>;
   getWallet(id: string): Promise<Wallet | undefined>;
   getWalletByAddress(address: string): Promise<Wallet | undefined>;
-  getWalletByName(name: string): Promise<Wallet | undefined>;
+  getWalletByName(userId: string, name: string): Promise<Wallet | undefined>;
   createWallet(wallet: InsertWallet): Promise<Wallet>;
   updateWallet(id: string, updates: Partial<Wallet>): Promise<Wallet | undefined>;
   deleteWallet(id: string): Promise<boolean>;
 
   // Transaction operations
-  getTransactions(): Promise<Transaction[]>;
+  getTransactions(userId?: string): Promise<Transaction[]>;
   getTransaction(id: string): Promise<Transaction | undefined>;
   createTransaction(transaction: InsertTransaction): Promise<Transaction>;
   updateTransaction(id: string, updates: Partial<Transaction>): Promise<Transaction | undefined>;
 
   // Transfer config operations
-  getTransferConfig(): Promise<TransferConfig | undefined>;
+  getTransferConfig(userId: string): Promise<TransferConfig | undefined>;
   createTransferConfig(config: InsertTransferConfig): Promise<TransferConfig>;
-  updateTransferConfig(updates: Partial<TransferConfig>): Promise<TransferConfig | undefined>;
+  updateTransferConfig(userId: string, updates: Partial<TransferConfig>): Promise<TransferConfig | undefined>;
 
   // System logs operations
-  getSystemLogs(): Promise<SystemLog[]>;
+  getSystemLogs(userId?: string): Promise<SystemLog[]>;
   createSystemLog(log: InsertSystemLog): Promise<SystemLog>;
-  clearSystemLogs(): Promise<void>;
+  clearSystemLogs(userId?: string): Promise<void>;
+
+  // Telegram settings operations
+  getTelegramSettings(userId: string): Promise<TelegramSettings | undefined>;
+  createTelegramSettings(settings: InsertTelegramSettings): Promise<TelegramSettings>;
+  updateTelegramSettings(userId: string, updates: Partial<TelegramSettings>): Promise<TelegramSettings | undefined>;
 }
 
-export class MemStorage implements IStorage {
-  private wallets: Map<string, Wallet>;
-  private transactions: Map<string, Transaction>;
-  private transferConfig: TransferConfig | undefined;
-  private systemLogs: Map<string, SystemLog>;
+export class DatabaseStorage implements IStorage {
+  // User operations
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
 
-  constructor() {
-    this.wallets = new Map();
-    this.transactions = new Map();
-    this.systemLogs = new Map();
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
+    return user;
+  }
+
+  async updateUser(id: string, updates: Partial<User>): Promise<User | undefined> {
+    const [user] = await db
+      .update(users)
+      .set(updates)
+      .where(eq(users.id, id))
+      .returning();
+    return user || undefined;
   }
 
   // Wallet operations
-  async getWallets(): Promise<Wallet[]> {
-    return Array.from(this.wallets.values());
+  async getWallets(userId: string): Promise<Wallet[]> {
+    return await db.select().from(wallets).where(eq(wallets.userId, userId));
   }
 
   async getWallet(id: string): Promise<Wallet | undefined> {
-    return this.wallets.get(id);
+    const [wallet] = await db.select().from(wallets).where(eq(wallets.id, id));
+    return wallet || undefined;
   }
 
   async getWalletByAddress(address: string): Promise<Wallet | undefined> {
-    return Array.from(this.wallets.values()).find(wallet => wallet.address === address);
+    const [wallet] = await db.select().from(wallets).where(eq(wallets.address, address));
+    return wallet || undefined;
   }
 
-  async getWalletByName(name: string): Promise<Wallet | undefined> {
-    return Array.from(this.wallets.values()).find(wallet => wallet.name === name);
+  async getWalletByName(userId: string, name: string): Promise<Wallet | undefined> {
+    const [wallet] = await db.select().from(wallets)
+      .where(eq(wallets.userId, userId))
+      .where(eq(wallets.name, name));
+    return wallet || undefined;
   }
 
   async createWallet(insertWallet: InsertWallet): Promise<Wallet> {
-    const id = randomUUID();
-    const wallet: Wallet = {
-      ...insertWallet,
-      id,
-      createdAt: new Date(),
-    };
-    this.wallets.set(id, wallet);
+    const [wallet] = await db
+      .insert(wallets)
+      .values(insertWallet)
+      .returning();
     return wallet;
   }
 
   async updateWallet(id: string, updates: Partial<Wallet>): Promise<Wallet | undefined> {
-    const wallet = this.wallets.get(id);
-    if (!wallet) return undefined;
-
-    const updatedWallet = { ...wallet, ...updates };
-    this.wallets.set(id, updatedWallet);
-    return updatedWallet;
+    const [wallet] = await db
+      .update(wallets)
+      .set(updates)
+      .where(eq(wallets.id, id))
+      .returning();
+    return wallet || undefined;
   }
 
   async deleteWallet(id: string): Promise<boolean> {
-    return this.wallets.delete(id);
+    const result = await db.delete(wallets).where(eq(wallets.id, id));
+    return result.count > 0;
   }
 
   // Transaction operations
-  async getTransactions(): Promise<Transaction[]> {
-    return Array.from(this.transactions.values()).sort((a, b) => 
-      new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime()
-    );
+  async getTransactions(userId?: string): Promise<Transaction[]> {
+    if (userId) {
+      // Get transactions for wallets owned by this user
+      const userWallets = await db.select({ address: wallets.address }).from(wallets).where(eq(wallets.userId, userId));
+      const addresses = userWallets.map(w => w.address);
+      
+      if (addresses.length === 0) return [];
+      
+      // Use a more flexible approach for address matching
+      const allTransactions = await db.select().from(transactions).orderBy(desc(transactions.createdAt));
+      return allTransactions.filter(tx => 
+        addresses.includes(tx.fromAddress) || addresses.includes(tx.toAddress)
+      );
+    }
+    return await db.select().from(transactions).orderBy(desc(transactions.createdAt));
   }
 
   async getTransaction(id: string): Promise<Transaction | undefined> {
-    return this.transactions.get(id);
+    const [transaction] = await db.select().from(transactions).where(eq(transactions.id, id));
+    return transaction || undefined;
   }
 
   async createTransaction(insertTransaction: InsertTransaction): Promise<Transaction> {
-    const id = randomUUID();
-    const transaction: Transaction = {
-      ...insertTransaction,
-      id,
-      createdAt: new Date(),
-    };
-    this.transactions.set(id, transaction);
+    const [transaction] = await db
+      .insert(transactions)
+      .values(insertTransaction)
+      .returning();
     return transaction;
   }
 
   async updateTransaction(id: string, updates: Partial<Transaction>): Promise<Transaction | undefined> {
-    const transaction = this.transactions.get(id);
-    if (!transaction) return undefined;
-
-    const updatedTransaction = { ...transaction, ...updates };
-    this.transactions.set(id, updatedTransaction);
-    return updatedTransaction;
+    const [transaction] = await db
+      .update(transactions)
+      .set(updates)
+      .where(eq(transactions.id, id))
+      .returning();
+    return transaction || undefined;
   }
 
   // Transfer config operations
-  async getTransferConfig(): Promise<TransferConfig | undefined> {
-    return this.transferConfig;
+  async getTransferConfig(userId: string): Promise<TransferConfig | undefined> {
+    const [config] = await db.select().from(transferConfig).where(eq(transferConfig.userId, userId));
+    return config || undefined;
   }
 
   async createTransferConfig(config: InsertTransferConfig): Promise<TransferConfig> {
-    const id = randomUUID();
-    this.transferConfig = {
-      ...config,
-      id,
-      updatedAt: new Date(),
-    };
-    return this.transferConfig;
+    const [transferConfigResult] = await db
+      .insert(transferConfig)
+      .values(config)
+      .returning();
+    return transferConfigResult;
   }
 
-  async updateTransferConfig(updates: Partial<TransferConfig>): Promise<TransferConfig | undefined> {
-    if (!this.transferConfig) return undefined;
-
-    this.transferConfig = {
-      ...this.transferConfig,
-      ...updates,
-      updatedAt: new Date(),
-    };
-    return this.transferConfig;
+  async updateTransferConfig(userId: string, updates: Partial<TransferConfig>): Promise<TransferConfig | undefined> {
+    const [config] = await db
+      .update(transferConfig)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(transferConfig.userId, userId))
+      .returning();
+    return config || undefined;
   }
 
   // System logs operations
-  async getSystemLogs(): Promise<SystemLog[]> {
-    return Array.from(this.systemLogs.values()).sort((a, b) => 
-      new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime()
-    );
+  async getSystemLogs(userId?: string): Promise<SystemLog[]> {
+    if (userId) {
+      return await db.select().from(systemLogs)
+        .where(eq(systemLogs.userId, userId))
+        .orderBy(desc(systemLogs.createdAt))
+        .limit(100);
+    }
+    return await db.select().from(systemLogs)
+      .orderBy(desc(systemLogs.createdAt))
+      .limit(100);
   }
 
   async createSystemLog(insertLog: InsertSystemLog): Promise<SystemLog> {
-    const id = randomUUID();
-    const log: SystemLog = {
-      ...insertLog,
-      id,
-      createdAt: new Date(),
-    };
-    this.systemLogs.set(id, log);
+    const [log] = await db
+      .insert(systemLogs)
+      .values(insertLog)
+      .returning();
 
-    // Keep only latest 100 logs
-    const logs = Array.from(this.systemLogs.values()).sort((a, b) => 
-      new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime()
-    );
-    if (logs.length > 100) {
-      const toDelete = logs.slice(100);
-      toDelete.forEach(log => this.systemLogs.delete(log.id));
+    // Clean up old logs (keep only latest 1000)
+    const oldLogs = await db.select({ id: systemLogs.id })
+      .from(systemLogs)
+      .orderBy(desc(systemLogs.createdAt))
+      .offset(1000);
+    
+    if (oldLogs.length > 0) {
+      const logIds = oldLogs.map(log => log.id);
+      for (const logId of logIds) {
+        await db.delete(systemLogs).where(eq(systemLogs.id, logId));
+      }
     }
 
     return log;
   }
 
-  async clearSystemLogs(): Promise<void> {
-    this.systemLogs.clear();
+  async clearSystemLogs(userId?: string): Promise<void> {
+    if (userId) {
+      await db.delete(systemLogs).where(eq(systemLogs.userId, userId));
+    } else {
+      await db.delete(systemLogs);
+    }
+  }
+
+  // Telegram settings operations
+  async getTelegramSettings(userId: string): Promise<TelegramSettings | undefined> {
+    const [settings] = await db.select().from(telegramSettings).where(eq(telegramSettings.userId, userId));
+    return settings || undefined;
+  }
+
+  async createTelegramSettings(insertSettings: InsertTelegramSettings): Promise<TelegramSettings> {
+    const [settings] = await db
+      .insert(telegramSettings)
+      .values(insertSettings)
+      .returning();
+    return settings;
+  }
+
+  async updateTelegramSettings(userId: string, updates: Partial<TelegramSettings>): Promise<TelegramSettings | undefined> {
+    const [settings] = await db
+      .update(telegramSettings)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(telegramSettings.userId, userId))
+      .returning();
+    return settings || undefined;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

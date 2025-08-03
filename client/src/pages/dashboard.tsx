@@ -11,11 +11,13 @@ import SystemLogs from "@/components/SystemLogs";
 import SecuritySettings from "@/components/SecuritySettings";
 import PrivateKeyModal from "@/components/PrivateKeyModal";
 import NetworkSwitcher from "@/components/NetworkSwitcher";
+import UserMenu from "@/components/UserMenu";
 import { web3Service } from "@/lib/web3";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
-import { AlertCircle, ArrowLeftRight, Wifi } from "lucide-react";
+import { AlertCircle, ArrowLeftRight, Wifi, MessageCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { Link } from "wouter";
 
 export default function Dashboard() {
   const { toast } = useToast();
@@ -107,6 +109,12 @@ export default function Dashboard() {
                   </span>
                 </div>
               </div>
+              <Link href="/telegram">
+                <Button variant="outline" size="sm" className="text-gray-300 border-gray-600 hover:bg-gray-700">
+                  <MessageCircle className="w-4 h-4 mr-2" />
+                  Telegram
+                </Button>
+              </Link>
               <Button
                 variant="destructive"
                 onClick={handleEmergencyStop}
@@ -115,6 +123,7 @@ export default function Dashboard() {
                 <AlertCircle className="w-4 h-4 mr-2" />
                 Emergency Stop
               </Button>
+              <UserMenu />
             </div>
           </div>
         </div>

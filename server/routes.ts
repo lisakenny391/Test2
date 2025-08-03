@@ -3,55 +3,126 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { walletService } from "./services/walletService";
 import { transferService } from "./services/transferService";
-import { insertWalletSchema, insertTransactionSchema, insertTransferConfigSchema } from "@shared/schema";
+import { telegramService } from "./services/telegramService";
+import { setupAuth, requireAuth, optionalAuth } from "./auth";
+import { 
+  insertUserSchema,
+  insertWalletSchema, 
+  insertTransactionSchema, 
+  insertTransferConfigSchema,
+  insertSystemLogSchema,
+  insertTelegramSettingsSchema
+} from "@shared/schema";
+import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  
-  // Wallet routes
-  app.get("/api/wallets", async (req, res) => {
+  // Setup authentication
+  setupAuth(app);
+
+  // Authentication routes
+  app.post("/api/auth/login", async (req, res) => {
     try {
-      const wallets = await storage.getWallets();
+      const { username } = req.body;
+      
+      if (!username || typeof username !== 'string' || username.trim().length === 0) {
+        return res.status(400).json({ message: "Username is required" });
+      }
+
+      const cleanUsername = username.trim().toLowerCase();
+
+      // Find or create user
+      let user = await storage.getUserByUsername(cleanUsername);
+      if (!user) {
+        user = await storage.createUser({ username: cleanUsername });
+      }
+
+      // Update last login
+      await storage.updateUser(user.id, { lastLoginAt: new Date() });
+
+      // Set session
+      (req.session as any).userId = user.id;
+
+      res.json({ user: { id: user.id, username: user.username } });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        return res.status(500).json({ message: "Could not log out" });
+      }
+      res.json({ message: "Logged out successfully" });
+    });
+  });
+
+  app.get("/api/auth/user", requireAuth, async (req, res) => {
+    const user = (req as any).user;
+    res.json({ id: user.id, username: user.username });
+  });
+
+  // Wallet routes (protected)
+  app.get("/api/wallets", requireAuth, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const wallets = await storage.getWallets(user.id);
       res.json(wallets);
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
   });
 
-  app.post("/api/wallets/generate", async (req, res) => {
+  app.post("/api/wallets/generate", requireAuth, async (req, res) => {
     try {
+      const user = (req as any).user;
+      const { network = "monad" } = req.body;
+
       // Generate two wallets
       const walletAData = walletService.generateWallet();
       const walletBData = walletService.generateWallet();
 
+      const chainId = network === "monad" ? "10143" : "50312";
+
       const walletA = await storage.createWallet({
+        userId: user.id,
         address: walletAData.address,
         encryptedPrivateKey: walletService.encryptPrivateKey(walletAData.privateKey),
         name: "Wallet A",
+        network,
+        chainId,
         balance: "0",
         isActive: true,
       });
 
       const walletB = await storage.createWallet({
+        userId: user.id,
         address: walletBData.address,
         encryptedPrivateKey: walletService.encryptPrivateKey(walletBData.privateKey),
         name: "Wallet B",
+        network,
+        chainId,
         balance: "0",
         isActive: true,
       });
 
-      // Create initial transfer config
+      // Create initial transfer config with minimum 1 second interval
       await storage.createTransferConfig({
-        transferAmount: "0.1",
-        intervalSeconds: "60",
+        userId: user.id,
+        transferAmount: "0.001",
+        intervalSeconds: "1",
+        network,
         isAutoTransferEnabled: false,
         nextTransferDirection: "A_TO_B",
         lastTransferAt: null,
+        stopOnInsufficientFunds: false,
       });
 
       await storage.createSystemLog({
+        userId: user.id,
         level: "success",
         message: "✓ Wallets generated successfully",
-        metadata: { walletAAddress: walletA.address, walletBAddress: walletB.address },
+        metadata: { walletAAddress: walletA.address, walletBAddress: walletB.address, network },
       });
 
       res.json({
@@ -63,16 +134,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/wallets/import", async (req, res) => {
+  app.post("/api/wallets/import", requireAuth, async (req, res) => {
     try {
-      const { privateKeyA, privateKeyB } = req.body;
+      const user = (req as any).user;
+      const { privateKeyA, privateKeyB, network = "monad" } = req.body;
 
       if (!walletService.validatePrivateKey(privateKeyA) || !walletService.validatePrivateKey(privateKeyB)) {
         return res.status(400).json({ message: "Invalid private keys" });
       }
 
       // Clear existing wallets
-      const existingWallets = await storage.getWallets();
+      const existingWallets = await storage.getWallets(user.id);
       for (const wallet of existingWallets) {
         await storage.deleteWallet(wallet.id);
       }
@@ -80,48 +152,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const walletA = new (await import("ethers")).ethers.Wallet(privateKeyA);
       const walletB = new (await import("ethers")).ethers.Wallet(privateKeyB);
 
+      const chainId = network === "monad" ? "10143" : "50312";
+
       const createdWalletA = await storage.createWallet({
+        userId: user.id,
         address: walletA.address,
         encryptedPrivateKey: walletService.encryptPrivateKey(privateKeyA),
         name: "Wallet A",
+        network,
+        chainId,
         balance: "0",
         isActive: true,
       });
 
       const createdWalletB = await storage.createWallet({
+        userId: user.id,
         address: walletB.address,
         encryptedPrivateKey: walletService.encryptPrivateKey(privateKeyB),
         name: "Wallet B",
+        network,
+        chainId,
         balance: "0",
         isActive: true,
       });
 
       // Update balances
-      await transferService.updateWalletBalances();
+      await transferService.updateWalletBalances(user.id);
 
       await storage.createSystemLog({
+        userId: user.id,
         level: "success",
         message: "✓ Private keys imported successfully",
         metadata: { walletAAddress: createdWalletA.address, walletBAddress: createdWalletB.address },
       });
 
-      res.json({ walletA: createdWalletA, walletB: createdWalletB });
+      res.json({
+        walletA: { ...createdWalletA, privateKey: privateKeyA },
+        walletB: { ...createdWalletB, privateKey: privateKeyB },
+      });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
   });
 
-  app.post("/api/wallets/refresh/balance", async (req, res) => {
+  app.post("/api/wallets/refresh/balance", requireAuth, async (req, res) => {
     try {
-      await transferService.updateWalletBalances();
-      const wallets = await storage.getWallets();
+      const user = (req as any).user;
+      await transferService.updateWalletBalances(user.id);
+      const wallets = await storage.getWallets(user.id);
       res.json(wallets);
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
   });
 
-  app.post("/api/wallets/:id/private-key", async (req, res) => {
+  app.post("/api/wallets/:id/private-key", requireAuth, async (req, res) => {
     try {
       const wallet = await storage.getWallet(req.params.id);
       if (!wallet) {
@@ -136,9 +221,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Transaction routes
-  app.get("/api/transactions", async (req, res) => {
+  app.get("/api/transactions", requireAuth, async (req, res) => {
     try {
-      const transactions = await storage.getTransactions();
+      const user = (req as any).user;
+      const transactions = await storage.getTransactions(user.id);
       res.json(transactions);
     } catch (error: any) {
       res.status(500).json({ message: error.message });
@@ -162,43 +248,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Transfer config routes
-  app.get("/api/transfer-config", async (req, res) => {
+  app.get("/api/transfer-config", requireAuth, async (req, res) => {
     try {
-      const config = await storage.getTransferConfig();
+      const user = (req as any).user;
+      const config = await storage.getTransferConfig(user.id);
       res.json(config);
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
   });
 
-  app.post("/api/transfer-config", async (req, res) => {
+  app.post("/api/transfer-config", requireAuth, async (req, res) => {
     try {
-      const { transferAmount, intervalSeconds, isAutoTransferEnabled } = req.body;
+      const user = (req as any).user;
+      const { transferAmount, intervalSeconds, isAutoTransferEnabled, network = "monad" } = req.body;
       
-      const existing = await storage.getTransferConfig();
+      const existing = await storage.getTransferConfig(user.id);
       
       if (existing) {
-        const updated = await storage.updateTransferConfig({
+        const updated = await storage.updateTransferConfig(user.id, {
           transferAmount,
           intervalSeconds,
           isAutoTransferEnabled,
+          network,
         });
         res.json(updated);
       } else {
         const created = await storage.createTransferConfig({
+          userId: user.id,
           transferAmount,
           intervalSeconds,
           isAutoTransferEnabled,
+          network,
           nextTransferDirection: "A_TO_B",
           lastTransferAt: null,
+          stopOnInsufficientFunds: false,
         });
         res.json(created);
       }
 
       if (isAutoTransferEnabled) {
-        await transferService.startAutoTransfer();
+        await transferService.startAutoTransfer(user.id);
       } else {
-        await transferService.stopAutoTransfer();
+        await transferService.stopAutoTransfer(user.id);
       }
     } catch (error: any) {
       res.status(500).json({ message: error.message });
@@ -206,18 +298,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Transfer control routes
-  app.post("/api/transfers/start", async (req, res) => {
+  app.post("/api/transfers/start", requireAuth, async (req, res) => {
     try {
-      const success = await transferService.startAutoTransfer();
+      const user = (req as any).user;
+      const success = await transferService.startAutoTransfer(user.id);
       res.json({ success });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
   });
 
-  app.post("/api/transfers/stop", async (req, res) => {
+  app.post("/api/transfers/stop", requireAuth, async (req, res) => {
     try {
-      await transferService.stopAutoTransfer();
+      const user = (req as any).user;
+      await transferService.stopAutoTransfer(user.id);
       res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
@@ -271,11 +365,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       walletService.switchNetwork(network);
       
-      await storage.createSystemLog({
-        level: "info",
-        message: `Switched to ${walletService.getCurrentNetwork().name}`,
-        metadata: { network, chainId: walletService.getCurrentNetwork().chainId },
-      });
+      // Only log if user is authenticated
+      const userId = (req.session as any)?.userId;
+      if (userId) {
+        await storage.createSystemLog({
+          userId,
+          level: "info",
+          message: `Switched to ${walletService.getCurrentNetwork().name}`,
+          metadata: { network, chainId: walletService.getCurrentNetwork().chainId },
+        });
+      }
       
       res.json({ 
         success: true, 
@@ -324,19 +423,87 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // System logs routes
-  app.get("/api/system-logs", async (req, res) => {
+  app.get("/api/system-logs", requireAuth, async (req, res) => {
     try {
-      const logs = await storage.getSystemLogs();
+      const user = (req as any).user;
+      const logs = await storage.getSystemLogs(user.id);
       res.json(logs);
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
   });
 
-  app.delete("/api/system-logs", async (req, res) => {
+  app.delete("/api/system-logs", requireAuth, async (req, res) => {
     try {
-      await storage.clearSystemLogs();
+      const user = (req as any).user;
+      await storage.clearSystemLogs(user.id);
       res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Telegram settings routes
+  app.get("/api/telegram/settings", requireAuth, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const settings = await storage.getTelegramSettings(user.id);
+      res.json(settings || {
+        userId: user.id,
+        enabled: false,
+        notifyTransactions: true,
+        notifyErrors: true,
+        notifyBalanceUpdates: false,
+      });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.post("/api/telegram/settings", requireAuth, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { botToken, chatId, enabled, notifyTransactions, notifyErrors, notifyBalanceUpdates } = req.body;
+
+      const existing = await storage.getTelegramSettings(user.id);
+      
+      if (existing) {
+        const updated = await storage.updateTelegramSettings(user.id, {
+          botToken,
+          chatId,
+          enabled,
+          notifyTransactions,
+          notifyErrors,
+          notifyBalanceUpdates,
+        });
+        res.json(updated);
+      } else {
+        const created = await storage.createTelegramSettings({
+          userId: user.id,
+          botToken,
+          chatId,
+          enabled,
+          notifyTransactions,
+          notifyErrors,
+          notifyBalanceUpdates,
+        });
+        res.json(created);
+      }
+
+      // Initialize bot if enabled
+      if (enabled && botToken) {
+        await telegramService.initializeBot(user.id);
+      }
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.post("/api/telegram/test", requireAuth, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const success = await telegramService.testConnection(user.id);
+      res.json({ success });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
