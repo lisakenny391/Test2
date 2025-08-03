@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Wallet, Plus } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-// Removed username authentication
 
 export default function WalletGeneration() {
   const [generatedKeys, setGeneratedKeys] = useState<{
@@ -14,17 +13,17 @@ export default function WalletGeneration() {
   } | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const username = 'default_user'; // No authentication needed
 
   const generateMutation = useMutation({
     mutationFn: async () => {
-      // No authentication needed - using default user
-      const response = await apiRequest("POST", "/api/wallets/generate", { username });
+      const response = await apiRequest("POST", "/api/wallets/generate", { 
+        username: "default_user" 
+      });
       return response.json();
     },
     onSuccess: (data) => {
       setGeneratedKeys(data);
-      queryClient.invalidateQueries({ queryKey: ["wallets", username] });
+      queryClient.invalidateQueries({ queryKey: ["wallets", "default_user"] });
       toast({
         title: "Wallets Generated",
         description: "New wallet pair created successfully. Save your private keys!",
@@ -53,6 +52,7 @@ export default function WalletGeneration() {
           onClick={() => generateMutation.mutate()}
           disabled={generateMutation.isPending}
           className="w-full bg-primary hover:bg-blue-600 text-white font-medium"
+          data-testid="button-generate-wallets"
         >
           <Plus className="w-4 h-4 mr-2" />
           {generateMutation.isPending ? "Generating..." : "Generate New Wallet Pair"}
@@ -66,25 +66,17 @@ export default function WalletGeneration() {
             
             <div className="bg-gray-700 rounded-lg p-3">
               <div className="text-sm font-medium text-green-400 mb-2">Wallet A Private Key:</div>
-              <div className="text-xs font-mono break-all bg-gray-900 p-2 rounded">
+              <div className="text-xs font-mono break-all bg-gray-900 p-2 rounded" data-testid="text-wallet-a-key">
                 {generatedKeys.walletA.privateKey}
               </div>
             </div>
 
             <div className="bg-gray-700 rounded-lg p-3">
               <div className="text-sm font-medium text-green-400 mb-2">Wallet B Private Key:</div>
-              <div className="text-xs font-mono break-all bg-gray-900 p-2 rounded">
+              <div className="text-xs font-mono break-all bg-gray-900 p-2 rounded" data-testid="text-wallet-b-key">
                 {generatedKeys.walletB.privateKey}
               </div>
             </div>
-
-            <Button
-              onClick={() => setGeneratedKeys(null)}
-              variant="outline"
-              className="w-full mt-3"
-            >
-              I've Saved My Keys
-            </Button>
           </div>
         )}
       </CardContent>
