@@ -32,8 +32,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let user = await storage.getUserByUsername(username);
       
       if (!user) {
-        // Auto-create user if doesn't exist
-        user = await storage.createUser({ username });
+        try {
+          // Auto-create user if doesn't exist
+          user = await storage.createUser({ username });
+        } catch (createError: any) {
+          // If user creation fails due to duplicate, try to get the user again
+          if (createError.message?.includes('duplicate') || createError.code === '23505') {
+            user = await storage.getUserByUsername(username);
+            if (!user) {
+              throw createError; // Re-throw if still can't find user
+            }
+          } else {
+            throw createError;
+          }
+        }
       }
       
       const wallets = await storage.getWallets(user.id);
@@ -53,8 +65,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       let user = await storage.getUserByUsername(username);
       if (!user) {
-        // Auto-create user if doesn't exist
-        user = await storage.createUser({ username });
+        try {
+          // Auto-create user if doesn't exist
+          user = await storage.createUser({ username });
+        } catch (createError: any) {
+          // If user creation fails due to duplicate, try to get the user again
+          if (createError.message?.includes('duplicate') || createError.code === '23505') {
+            user = await storage.getUserByUsername(username);
+            if (!user) {
+              throw createError; // Re-throw if still can't find user
+            }
+          } else {
+            throw createError;
+          }
+        }
       }
 
       // Generate two wallets
@@ -126,12 +150,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       let user = await storage.getUserByUsername(username);
       if (!user) {
-        // Auto-create user if doesn't exist
-        user = await storage.createUser({ username });
+        try {
+          // Auto-create user if doesn't exist
+          user = await storage.createUser({ username });
+        } catch (createError: any) {
+          // If user creation fails due to duplicate, try to get the user again
+          if (createError.message?.includes('duplicate') || createError.code === '23505') {
+            user = await storage.getUserByUsername(username);
+            if (!user) {
+              throw createError; // Re-throw if still can't find user
+            }
+          } else {
+            throw createError;
+          }
+        }
       }
 
-      if (!walletService.validatePrivateKey(privateKeyA) || !walletService.validatePrivateKey(privateKeyB)) {
-        return res.status(400).json({ message: "Invalid private keys" });
+      // Enhanced private key validation with specific error messages
+      const privateKeyAValid = walletService.validatePrivateKey(privateKeyA);
+      const privateKeyBValid = walletService.validatePrivateKey(privateKeyB);
+      
+      if (!privateKeyAValid || !privateKeyBValid) {
+        const errors = [];
+        if (!privateKeyAValid) errors.push("Private Key A is invalid");
+        if (!privateKeyBValid) errors.push("Private Key B is invalid");
+        return res.status(400).json({ 
+          message: "Invalid private keys", 
+          details: errors.join(", "),
+          hint: "Private keys must be 64 characters (32 bytes) in hexadecimal format"
+        });
+      }
+
+      // Additional validation: ensure private keys can create valid wallets
+      try {
+        const testWalletA = new (await import("ethers")).ethers.Wallet(privateKeyA);
+        const testWalletB = new (await import("ethers")).ethers.Wallet(privateKeyB);
+        
+        // Verify addresses are different
+        if (testWalletA.address === testWalletB.address) {
+          return res.status(400).json({ 
+            message: "Both private keys generate the same wallet address",
+            hint: "Please provide two different private keys"
+          });
+        }
+      } catch (walletError: any) {
+        return res.status(400).json({ 
+          message: "Private keys cannot create valid wallets",
+          details: walletError.message
+        });
       }
 
       // Clear existing wallets
@@ -319,8 +385,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       let user = await storage.getUserByUsername(username);
       if (!user) {
-        // Auto-create user if doesn't exist
-        user = await storage.createUser({ username });
+        try {
+          // Auto-create user if doesn't exist
+          user = await storage.createUser({ username });
+        } catch (createError: any) {
+          // If user creation fails due to duplicate, try to get the user again
+          if (createError.message?.includes('duplicate') || createError.code === '23505') {
+            user = await storage.getUserByUsername(username);
+            if (!user) {
+              throw createError; // Re-throw if still can't find user
+            }
+          } else {
+            throw createError;
+          }
+        }
       }
 
       const wallets = await storage.getWallets(user.id);
@@ -388,8 +466,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       let user = await storage.getUserByUsername(username);
       if (!user) {
-        // Auto-create user if doesn't exist
-        user = await storage.createUser({ username });
+        try {
+          // Auto-create user if doesn't exist
+          user = await storage.createUser({ username });
+        } catch (createError: any) {
+          // If user creation fails due to duplicate, try to get the user again
+          if (createError.message?.includes('duplicate') || createError.code === '23505') {
+            user = await storage.getUserByUsername(username);
+            if (!user) {
+              throw createError; // Re-throw if still can't find user
+            }
+          } else {
+            throw createError;
+          }
+        }
       }
 
       // Force refresh wallet balances
@@ -401,6 +491,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Network switching endpoint for proper synchronization
+  app.post("/api/blockchain/switch-network", async (req, res) => {
+    try {
+      const { network } = req.body;
+      
+      if (!network || !["monad", "somnia"].includes(network)) {
+        return res.status(400).json({ 
+          message: "Invalid network. Must be 'monad' or 'somnia'" 
+        });
+      }
+      
+      // Switch the wallet service to the new network
+      walletService.switchNetwork(network);
+      
+      // Verify connection to the new network
+      const isConnected = await walletService.isConnected();
+      if (!isConnected) {
+        return res.status(503).json({ 
+          message: `Failed to connect to ${network} network`,
+          network: walletService.getCurrentNetwork()
+        });
+      }
+      
+      // Update all wallet balances on the new network
+      await transferService.updateWalletBalances();
+      
+      res.json({ 
+        success: true, 
+        message: `Successfully switched to ${network} network`,
+        network: walletService.getCurrentNetwork(),
+        connected: isConnected
+      });
+    } catch (error: any) {
+      res.status(500).json({ 
+        message: "Network switch failed", 
+        error: error.message 
+      });
+    }
+  });
+
   // Transfer config routes
   app.get("/api/transfer-config/:username", async (req, res) => {
     try {
@@ -408,8 +538,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let user = await storage.getUserByUsername(username);
       
       if (!user) {
-        // Auto-create user if doesn't exist
-        user = await storage.createUser({ username });
+        try {
+          // Auto-create user if doesn't exist
+          user = await storage.createUser({ username });
+        } catch (createError: any) {
+          // If user creation fails due to duplicate, try to get the user again
+          if (createError.message?.includes('duplicate') || createError.code === '23505') {
+            user = await storage.getUserByUsername(username);
+            if (!user) {
+              throw createError; // Re-throw if still can't find user
+            }
+          } else {
+            throw createError;
+          }
+        }
       }
       
       const config = await storage.getTransferConfig(user.id);
@@ -429,8 +571,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       let user = await storage.getUserByUsername(username);
       if (!user) {
-        // Auto-create user if doesn't exist
-        user = await storage.createUser({ username });
+        try {
+          // Auto-create user if doesn't exist
+          user = await storage.createUser({ username });
+        } catch (createError: any) {
+          // If user creation fails due to duplicate, try to get the user again
+          if (createError.message?.includes('duplicate') || createError.code === '23505') {
+            user = await storage.getUserByUsername(username);
+            if (!user) {
+              throw createError; // Re-throw if still can't find user
+            }
+          } else {
+            throw createError;
+          }
+        }
       }
       
       const existing = await storage.getTransferConfig(user.id);

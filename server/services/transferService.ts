@@ -296,16 +296,25 @@ export class TransferService {
       for (const wallet of wallets) {
         console.log(`Fetching balance for wallet ${wallet.name} (${wallet.address}) on current network`);
         
-        // Use current server network instead of wallet.network to get accurate balance
+        // Ensure walletService is connected to the correct network before getting balance
         const currentNetwork = walletService.getCurrentNetwork().name.toLowerCase();
         console.log(`Current server network: ${currentNetwork}`);
         
-        const balance = await walletService.getBalance(wallet.address);
+        // Verify wallet service is properly connected to the current network
+        const isConnected = await walletService.isConnected();
+        if (!isConnected) {
+          await this.logSystem("warning", `Network connection failed for ${currentNetwork}, skipping balance update`);
+          continue;
+        }
         
-        console.log(`Balance for ${wallet.name}: ${balance} ${walletService.getCurrentNetwork().currency}`);
+        const balance = await walletService.getBalance(wallet.address);
+        const currentNetworkConfig = walletService.getCurrentNetwork();
+        
+        console.log(`Balance for ${wallet.name}: ${balance} ${currentNetworkConfig.currency}`);
         await storage.updateWallet(wallet.id, { 
           balance,
-          network: currentNetwork // Update wallet network to match current network
+          network: currentNetwork, // Update wallet network to match current network
+          chainId: currentNetworkConfig.chainId.toString() // Ensure chainId is also synchronized
         });
       }
       

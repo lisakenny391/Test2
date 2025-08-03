@@ -192,7 +192,26 @@ export class WalletService {
 
   validatePrivateKey(privateKey: string): boolean {
     try {
-      new ethers.Wallet(privateKey);
+      // Check basic format first
+      if (!privateKey || typeof privateKey !== 'string') {
+        return false;
+      }
+      
+      // Remove '0x' prefix if present
+      const cleanKey = privateKey.startsWith('0x') ? privateKey.slice(2) : privateKey;
+      
+      // Check length (64 hex characters = 32 bytes)
+      if (cleanKey.length !== 64) {
+        return false;
+      }
+      
+      // Check if it's valid hex
+      if (!/^[0-9a-fA-F]+$/.test(cleanKey)) {
+        return false;
+      }
+      
+      // Try to create wallet to ensure it's a valid private key
+      new ethers.Wallet('0x' + cleanKey);
       return true;
     } catch {
       return false;
