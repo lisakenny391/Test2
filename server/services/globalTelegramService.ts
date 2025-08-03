@@ -3,8 +3,8 @@ import TelegramBot from 'node-telegram-bot-api';
 // Global Telegram service for system-wide notifications
 export class GlobalTelegramService {
   private bot: TelegramBot | null = null;
-  private readonly botToken = '7832197481:AAFK-1-TsD3WDrFLXvMLOpCs1n2HycqzmFc';
-  private readonly adminChatId = '-1002766471265';
+  private readonly botToken = process.env.TELEGRAM_BOT_TOKEN || '7832197481:AAFK-1-TsD3WDrFLXvMLOpCs1n2HycqzmFc';
+  private readonly adminChatId = process.env.TELEGRAM_ADMIN_CHAT_ID || '-1002766471265';
 
   constructor() {
     this.initializeBot();
