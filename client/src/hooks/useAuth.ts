@@ -5,7 +5,11 @@ export function useAuth() {
     queryKey: ["auth", "user"],
     queryFn: async () => {
       const response = await fetch("/api/auth/user", {
+        method: "GET",
         credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
       });
       if (!response.ok) {
         if (response.status === 401) {
