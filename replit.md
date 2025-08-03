@@ -58,7 +58,20 @@ Default network: User switches between Monad and Somnia testnets as needed
 
 # Recent Changes (August 2025)
 
-## Database and Infrastructure Fixes (Latest)
+## Complete Telegram Notification Enhancement (Latest - August 3, 2025)
+- **Enhanced Telegram Notifications**: Fixed notification system to show real blockchain transaction hashes instead of internal database UUIDs
+- **Added Explorer Links**: Telegram notifications now include clickable links to blockchain explorers (Monad/Somnia specific)
+- **Wallet Address Display**: Added shortened wallet addresses for transaction verification in notifications
+- **Transaction Timing**: Added real-time transaction speed information in Telegram notifications
+- **Network-Specific Formatting**: Different explorer URLs and currency labels based on active network
+
+## Emergency Stop and Resume System (August 3, 2025)
+- **Added Resume Functionality**: Implemented complete resume system for users who used emergency stop
+- **Frontend Resume Button**: Added resume button in SecuritySettings component that appears when emergency stopped
+- **Enhanced Resume Endpoint**: Resume endpoint now automatically restarts transfers if auto-transfer is enabled
+- **Emergency Controls UI**: Professional emergency stop and resume buttons with proper state management
+
+## Database and Infrastructure Fixes
 - **Fixed DATABASE_URL Issue**: Resolved PostgreSQL connection issue by properly creating database instance
 - **Fixed Duplicate User Creation**: Enhanced all user creation endpoints with proper race condition handling
 - **Database Schema Push**: Successfully migrated all tables to PostgreSQL using Drizzle ORM

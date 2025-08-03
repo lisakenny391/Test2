@@ -3,15 +3,27 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Wallet, ArrowRight, Route } from "lucide-react";
 import { useEffect, useState } from "react";
 
+interface TransferConfig {
+  lastTransferAt?: string;
+  intervalSeconds?: string;
+  isAutoTransferEnabled?: boolean;
+  nextTransferDirection?: string;
+}
+
+interface TransferStatus {
+  isTransferInProgress?: boolean;
+  isEmergencyStopped?: boolean;
+}
+
 export default function TransferFlow() {
   const [countdown, setCountdown] = useState(0);
 
-  const { data: config } = useQuery({
+  const { data: config } = useQuery<TransferConfig>({
     queryKey: ["/api/transfer-config"],
     refetchInterval: 5000,
   });
 
-  const { data: transferStatus } = useQuery({
+  const { data: transferStatus } = useQuery<TransferStatus>({
     queryKey: ["/api/transfers/status"],
     refetchInterval: 1000,
   });

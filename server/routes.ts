@@ -700,7 +700,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/transfers/resume", async (req, res) => {
     try {
+      const { username } = req.body;
+      
+      if (!username) {
+        return res.status(400).json({ message: "Username is required" });
+      }
+      
+      let user = await storage.getUserByUsername(username);
+      if (!user) {
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
+      }
+      
+      // Clear emergency stop and restart transfers if config is enabled
       await transferService.resumeTransfers();
+      
+      const config = await storage.getTransferConfig();
+      if (config && config.isAutoTransferEnabled) {
+        const success = await transferService.startAutoTransfer();
+        if (success) {
+          await globalTelegramService.notifyAutoTransferStart(user.username);
+        }
+      }
+      
       res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
