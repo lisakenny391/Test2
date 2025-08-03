@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Info, Eye } from "lucide-react";
+import { Info, Eye, ExternalLink } from "lucide-react";
 import { web3Service } from "@/lib/web3";
 
 interface WalletStatusProps {
@@ -25,11 +25,24 @@ export default function WalletStatus({ onShowPrivateKey }: WalletStatusProps) {
         <Badge className="bg-green-600 text-black">Active</Badge>
       </div>
       <div className="bg-gray-700 rounded-lg p-4 space-y-2">
-        <div className="flex justify-between text-sm">
+        <div className="flex justify-between text-sm items-center">
           <span className="text-gray-400">Address:</span>
-          <span className="font-mono text-xs">
-            {wallet?.address ? web3Service.formatAddress(wallet.address) : "N/A"}
-          </span>
+          <div className="flex items-center space-x-1">
+            <span className="font-mono text-xs">
+              {wallet?.address ? web3Service.formatAddress(wallet.address) : "N/A"}
+            </span>
+            {wallet?.address && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => web3Service.openInExplorer('address', wallet.address)}
+                className="text-primary hover:text-blue-300 p-1 h-auto"
+                title="View on Monad Explorer"
+              >
+                <ExternalLink className="w-3 h-3" />
+              </Button>
+            )}
+          </div>
         </div>
         <div className="flex justify-between text-sm">
           <span className="text-gray-400">Balance:</span>

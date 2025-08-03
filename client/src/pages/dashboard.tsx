@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import WalletGeneration from "@/components/WalletGeneration";
 import PrivateKeyImport from "@/components/PrivateKeyImport";
@@ -18,6 +18,31 @@ import { useToast } from "@/hooks/use-toast";
 
 export default function Dashboard() {
   const { toast } = useToast();
+  const [privateKeyModal, setPrivateKeyModal] = useState<{
+    isOpen: boolean;
+    walletId: string | null;
+    walletName: string | null;
+  }>({
+    isOpen: false,
+    walletId: null,
+    walletName: null,
+  });
+
+  const handleShowPrivateKey = (walletId: string, walletName: string) => {
+    setPrivateKeyModal({
+      isOpen: true,
+      walletId,
+      walletName,
+    });
+  };
+
+  const handleCloseModal = () => {
+    setPrivateKeyModal({
+      isOpen: false,
+      walletId: null,
+      walletName: null,
+    });
+  };
 
   const { data: connectionStatus } = useQuery({
     queryKey: ["/api/connection-status"],
@@ -65,9 +90,17 @@ export default function Dashboard() {
                 <div className={`w-3 h-3 rounded-full ${
                   connectionStatus?.connected ? 'bg-green-500 animate-pulse' : 'bg-red-500'
                 }`}></div>
-                <span className="text-sm text-gray-300">
-                  {connectionStatus?.connected ? 'Connected to Monad' : 'Disconnected'}
-                </span>
+                <div className="text-sm text-gray-300">
+                  <div className="flex items-center space-x-1">
+                    <span className="font-semibold text-primary">Monad Testnet</span>
+                    <span className="text-xs text-gray-400">
+                      (ChainID: {web3Service.getChainInfo().chainId})
+                    </span>
+                  </div>
+                  <span className="text-xs">
+                    {connectionStatus?.connected ? 'Connected' : 'Disconnected'}
+                  </span>
+                </div>
               </div>
               <Button
                 variant="destructive"
@@ -82,11 +115,29 @@ export default function Dashboard() {
         </div>
       </header>
 
+      {/* Network Info Banner */}
+      <div className="bg-primary text-white p-3">
+        <div className="max-w-7xl mx-auto flex items-center justify-between text-sm">
+          <div className="flex items-center space-x-4">
+            <span className="bg-white text-primary px-2 py-1 rounded font-medium">TESTNET</span>
+            <span>Chain ID: {web3Service.getChainInfo().chainId}</span>
+            <span>Currency: {web3Service.getChainInfo().currency}</span>
+            <span>RPC: {web3Service.getCurrentRpcUrl()}</span>
+          </div>
+          <button 
+            onClick={() => window.open(web3Service.getChainInfo().explorerUrl, '_blank')}
+            className="hover:underline"
+          >
+            View Explorer →
+          </button>
+        </div>
+      </div>
+
       {/* Security Warning Banner */}
-      <div className="bg-yellow-500 text-black p-4">
+      <div className="bg-yellow-500 text-black p-3">
         <div className="max-w-7xl mx-auto flex items-center">
-          <AlertCircle className="text-xl mr-3" />
-          <div>
+          <AlertCircle className="text-lg mr-3" />
+          <div className="text-sm">
             <strong>Security Warning:</strong> Never share your private keys. This application stores keys locally with encryption. Always backup your keys securely.
           </div>
         </div>
@@ -105,7 +156,7 @@ export default function Dashboard() {
 
           {/* Center Column - Wallet Status */}
           <div className="lg:col-span-1 space-y-6">
-            <WalletStatus />
+            <WalletStatus onShowPrivateKey={handleShowPrivateKey} />
             <TransferFlow />
             <QuickActions />
           </div>
@@ -119,7 +170,12 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <PrivateKeyModal />
+      <PrivateKeyModal 
+        isOpen={privateKeyModal.isOpen}
+        onClose={handleCloseModal}
+        walletId={privateKeyModal.walletId}
+        walletName={privateKeyModal.walletName}
+      />
     </div>
   );
 }

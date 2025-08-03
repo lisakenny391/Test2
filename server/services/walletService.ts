@@ -2,13 +2,29 @@ import { ethers } from "ethers";
 import CryptoJS from "crypto-js";
 
 const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || "default-encryption-key-change-this";
-const MONAD_RPC_URL = process.env.MONAD_RPC_URL || "https://rpc.monad.xyz";
+const MONAD_RPC_URLS = [
+  "https://testnet-rpc.monad.xyz",
+  "https://rpc.ankr.com/monad_testnet", 
+  "https://monad-testnet.drpc.org"
+];
+const MONAD_CHAIN_ID = 10143;
 
 export class WalletService {
   private provider: ethers.JsonRpcProvider;
+  private currentRpcIndex = 0;
 
   constructor() {
-    this.provider = new ethers.JsonRpcProvider(MONAD_RPC_URL);
+    this.provider = this.createProvider();
+  }
+
+  private createProvider(): ethers.JsonRpcProvider {
+    const rpcUrl = process.env.MONAD_RPC_URL || MONAD_RPC_URLS[this.currentRpcIndex];
+    return new ethers.JsonRpcProvider(rpcUrl, MONAD_CHAIN_ID);
+  }
+
+  private async tryNextRpc(): Promise<void> {
+    this.currentRpcIndex = (this.currentRpcIndex + 1) % MONAD_RPC_URLS.length;
+    this.provider = this.createProvider();
   }
 
   generateWallet(): { address: string; privateKey: string } {

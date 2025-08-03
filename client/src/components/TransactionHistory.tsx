@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { History, Download } from "lucide-react";
+import { History, Download, ExternalLink } from "lucide-react";
 import { web3Service } from "@/lib/web3";
 import { useToast } from "@/hooks/use-toast";
 
@@ -118,11 +118,22 @@ export default function TransactionHistory() {
                   </div>
 
                   {tx.status === "success" && tx.transactionHash && (
-                    <div className="flex justify-between text-sm">
+                    <div className="flex justify-between text-sm items-center">
                       <span className="text-gray-400">Hash:</span>
-                      <span className="font-mono text-xs">
-                        {web3Service.formatAddress(tx.transactionHash)}
-                      </span>
+                      <div className="flex items-center space-x-2">
+                        <span className="font-mono text-xs">
+                          {web3Service.formatAddress(tx.transactionHash)}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => web3Service.openInExplorer('tx', tx.transactionHash)}
+                          className="text-primary hover:text-blue-300 p-1 h-auto"
+                          title="View on Monad Explorer"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                        </Button>
+                      </div>
                     </div>
                   )}
 

@@ -111,7 +111,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/wallets/:id/balance", async (req, res) => {
+  app.post("/api/wallets/refresh/balance", async (req, res) => {
     try {
       await transferService.updateWalletBalances();
       const wallets = await storage.getWallets();
