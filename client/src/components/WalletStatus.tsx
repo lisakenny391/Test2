@@ -78,7 +78,9 @@ export default function WalletStatus({ onShowPrivateKey }: WalletStatusProps) {
           <span className="text-gray-400">Balance:</span>
           <div className="flex items-center space-x-2">
             <span className="font-medium">
-              {wallet?.balance ? `${web3Service.formatAmount(wallet.balance)} ${web3Service.getCurrentNetwork().currency}` : `0 ${web3Service.getCurrentNetwork().currency}`}
+              {wallet?.balance && wallet.balance !== "0" && wallet.balance !== "0.0" && wallet.balance !== "0.00000000" 
+                ? `${web3Service.formatAmount(wallet.balance)} ${web3Service.getCurrentNetwork().currency}` 
+                : `0.000 ${web3Service.getCurrentNetwork().currency}`}
             </span>
             <Button
               variant="ghost"

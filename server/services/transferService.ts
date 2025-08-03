@@ -294,10 +294,19 @@ export class TransferService {
       const wallets = await storage.getWallets();
       
       for (const wallet of wallets) {
+        console.log(`Fetching balance for wallet ${wallet.name} (${wallet.address}) on ${wallet.network}`);
+        
+        // Switch to wallet's network before getting balance
+        walletService.switchNetwork(wallet.network);
         const balance = await walletService.getBalance(wallet.address);
+        
+        console.log(`Balance for ${wallet.name}: ${balance}`);
         await storage.updateWallet(wallet.id, { balance });
       }
+      
+      await this.logSystem("info", "Wallet balances updated successfully");
     } catch (error: any) {
+      console.error("Balance update failed:", error);
       await this.logSystem("error", `Failed to update balances: ${error.message}`);
     }
   }

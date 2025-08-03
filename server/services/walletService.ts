@@ -116,10 +116,13 @@ export class WalletService {
 
   async getBalance(address: string): Promise<string> {
     try {
+      console.log(`Getting balance for ${address} on ${this.currentNetwork} network...`);
       const balance = await this.provider.getBalance(address);
-      return ethers.formatEther(balance);
+      const formattedBalance = ethers.formatEther(balance);
+      console.log(`Raw balance: ${balance.toString()}, Formatted: ${formattedBalance}`);
+      return formattedBalance;
     } catch (error) {
-      console.error("Error getting balance:", error);
+      console.error(`Error getting balance for ${address}:`, error);
       return "0";
     }
   }
