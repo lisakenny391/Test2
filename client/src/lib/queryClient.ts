@@ -12,11 +12,20 @@ export async function apiRequest(
   url: string,
   data?: unknown | undefined,
 ): Promise<Response> {
-  // Create AbortController for timeout handling
+  // Create AbortController for timeout handling with proper cleanup
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 15000); // 15 second timeout
-
+  let timeoutId: NodeJS.Timeout | null = null;
+  
   try {
+    // Set timeout only if not already aborted
+    if (!controller.signal.aborted) {
+      timeoutId = setTimeout(() => {
+        if (!controller.signal.aborted) {
+          controller.abort('Request timeout after 15 seconds');
+        }
+      }, 15000);
+    }
+
     const res = await fetch(url, {
       method,
       headers: data ? { "Content-Type": "application/json" } : {},
@@ -25,11 +34,11 @@ export async function apiRequest(
       signal: controller.signal,
     });
 
-    clearTimeout(timeoutId);
+    if (timeoutId) clearTimeout(timeoutId);
     await throwIfResNotOk(res);
     return res;
   } catch (error) {
-    clearTimeout(timeoutId);
+    if (timeoutId) clearTimeout(timeoutId);
     if (error instanceof Error && error.name === 'AbortError') {
       throw new Error('Request timeout after 15 seconds');
     }
@@ -43,16 +52,26 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
-    // Create AbortController for timeout handling
+    // Create AbortController for timeout handling with proper cleanup
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000); // 15 second timeout
+    let timeoutId: NodeJS.Timeout | null = null;
     
     try {
+      // Set timeout only if not already aborted
+      if (!controller.signal.aborted) {
+        timeoutId = setTimeout(() => {
+          if (!controller.signal.aborted) {
+            controller.abort('Request timeout after 15 seconds');
+          }
+        }, 15000);
+      }
+      
       const res = await fetch(queryKey.join("/") as string, {
         credentials: "include",
         signal: controller.signal,
       });
-      clearTimeout(timeoutId);
+      
+      if (timeoutId) clearTimeout(timeoutId);
 
       if (unauthorizedBehavior === "returnNull" && res.status === 401) {
         return null;
@@ -61,7 +80,7 @@ export const getQueryFn: <T>(options: {
       await throwIfResNotOk(res);
       return await res.json();
     } catch (error) {
-      clearTimeout(timeoutId);
+      if (timeoutId) clearTimeout(timeoutId);
       if (error instanceof Error && error.name === 'AbortError') {
         throw new Error('Request timeout after 15 seconds');
       }

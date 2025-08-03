@@ -213,7 +213,7 @@ export class TransferService {
         await this.logSystem("error", `Auto transfer failed: ${result.error}`);
         const user = await storage.getUser(config.userId!);
         if (user) {
-          await globalTelegramService.notifyError(user.username, "Automatic transfer failed", result.error);
+          await globalTelegramService.notifyError(user.username, "Automatic transfer failed", result.error || "Unknown error");
         }
       }
     } catch (error: any) {

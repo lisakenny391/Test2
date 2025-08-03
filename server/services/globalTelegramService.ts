@@ -150,6 +150,19 @@ ${reason ? `📝 Reason: ${reason}` : ''}
     await this.sendAdminMessage(message);
   }
 
+  async notifyError(username: string, action: string, error: string): Promise<void> {
+    const message = `
+❌ <b>Error Occurred</b>
+
+👤 User: <b>${username}</b>
+⚠️ Action: <b>${action}</b>
+🔴 Error: <code>${error}</code>
+⏰ Time: ${new Date().toLocaleString()}
+    `.trim();
+
+    await this.sendAdminMessage(message);
+  }
+
   async notifyEmergencyStop(username: string): Promise<void> {
     const message = `
 🚨 <b>EMERGENCY STOP ACTIVATED</b>
@@ -157,19 +170,6 @@ ${reason ? `📝 Reason: ${reason}` : ''}
 👤 User: <b>${username}</b>
 🛑 All automatic transfers have been halted immediately
 ⚠️ This is an emergency stop requested by the user
-⏰ Time: ${new Date().toLocaleString()}
-    `.trim();
-
-    await this.sendAdminMessage(message);
-  }
-
-  async notifyError(username: string, error: string, context?: string): Promise<void> {
-    const message = `
-🚨 <b>System Error</b>
-
-👤 User: <b>${username}</b>
-❌ Error: <b>${error}</b>
-${context ? `🔍 Context: ${context}` : ''}
 ⏰ Time: ${new Date().toLocaleString()}
     `.trim();
 
