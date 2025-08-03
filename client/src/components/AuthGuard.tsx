@@ -19,12 +19,17 @@ export default function AuthGuard({ children }: AuthGuardProps) {
   useEffect(() => {
     // Check if user has a stored username
     const storedUsername = localStorage.getItem("walletUsername");
+    console.log("Checking stored username:", storedUsername);
+    
     if (storedUsername && storedUsername.length > 0 && storedUsername !== "oneshotsx") {
       setUsername(storedUsername);
       setIsAuthenticated(true);
+      console.log("User authenticated with username:", storedUsername);
     } else {
-      // Clear any invalid usernames
-      localStorage.removeItem("walletUsername");
+      // Clear any invalid usernames and force fresh state
+      localStorage.clear(); // Clear all localStorage to reset state
+      sessionStorage.clear(); // Also clear session storage
+      console.log("Cleared all storage, requiring fresh login");
     }
     setIsLoading(false);
   }, []);
@@ -42,12 +47,24 @@ export default function AuthGuard({ children }: AuthGuardProps) {
 
     try {
       const cleanUsername = username.trim().toLowerCase();
+      console.log("Attempting login with username:", cleanUsername);
+      
+      // Clear all storage first
+      localStorage.clear();
       
       // Store username and notify backend
       await apiRequest("POST", "/api/auth/register-user", { username: cleanUsername });
       
       localStorage.setItem("walletUsername", cleanUsername);
+      setUsername(cleanUsername);
       setIsAuthenticated(true);
+      
+      console.log("Login successful, username stored:", cleanUsername);
+      
+      // Small delay to ensure localStorage is written, then reload
+      setTimeout(() => {
+        window.location.reload();
+      }, 100);
       
       toast({
         title: "Success",
