@@ -1,0 +1,125 @@
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import WalletGeneration from "@/components/WalletGeneration";
+import PrivateKeyImport from "@/components/PrivateKeyImport";
+import TransferConfiguration from "@/components/TransferConfiguration";
+import WalletStatus from "@/components/WalletStatus";
+import TransferFlow from "@/components/TransferFlow";
+import QuickActions from "@/components/QuickActions";
+import TransactionHistory from "@/components/TransactionHistory";
+import SystemLogs from "@/components/SystemLogs";
+import SecuritySettings from "@/components/SecuritySettings";
+import PrivateKeyModal from "@/components/PrivateKeyModal";
+import { web3Service } from "@/lib/web3";
+import { apiRequest } from "@/lib/queryClient";
+import { Button } from "@/components/ui/button";
+import { AlertCircle, ArrowLeftRight, Wifi } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+
+export default function Dashboard() {
+  const { toast } = useToast();
+
+  const { data: connectionStatus } = useQuery({
+    queryKey: ["/api/connection-status"],
+    queryFn: async () => {
+      const isConnected = await web3Service.isConnected();
+      return { connected: isConnected };
+    },
+    refetchInterval: 30000,
+  });
+
+  const { data: transferStatus } = useQuery({
+    queryKey: ["/api/transfers/status"],
+    refetchInterval: 5000,
+  });
+
+  const handleEmergencyStop = async () => {
+    try {
+      await apiRequest("POST", "/api/transfers/emergency-stop");
+      toast({
+        title: "Emergency Stop Activated",
+        description: "All automated transfers have been halted.",
+        variant: "destructive",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Emergency Stop Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  return (
+    <div className="bg-gray-900 text-white min-h-screen">
+      {/* Header */}
+      <header className="bg-gray-800 border-b border-gray-700">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            <div className="flex items-center">
+              <ArrowLeftRight className="text-primary text-2xl mr-3" />
+              <h1 className="text-xl font-bold">Monad Auto Transfer</h1>
+            </div>
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-2">
+                <div className={`w-3 h-3 rounded-full ${
+                  connectionStatus?.connected ? 'bg-green-500 animate-pulse' : 'bg-red-500'
+                }`}></div>
+                <span className="text-sm text-gray-300">
+                  {connectionStatus?.connected ? 'Connected to Monad' : 'Disconnected'}
+                </span>
+              </div>
+              <Button
+                variant="destructive"
+                onClick={handleEmergencyStop}
+                className="bg-red-600 hover:bg-red-700"
+              >
+                <AlertCircle className="w-4 h-4 mr-2" />
+                Emergency Stop
+              </Button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Security Warning Banner */}
+      <div className="bg-yellow-500 text-black p-4">
+        <div className="max-w-7xl mx-auto flex items-center">
+          <AlertCircle className="text-xl mr-3" />
+          <div>
+            <strong>Security Warning:</strong> Never share your private keys. This application stores keys locally with encryption. Always backup your keys securely.
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Dashboard Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          
+          {/* Left Column - Wallet Management */}
+          <div className="lg:col-span-1 space-y-6">
+            <WalletGeneration />
+            <PrivateKeyImport />
+            <TransferConfiguration />
+          </div>
+
+          {/* Center Column - Wallet Status */}
+          <div className="lg:col-span-1 space-y-6">
+            <WalletStatus />
+            <TransferFlow />
+            <QuickActions />
+          </div>
+
+          {/* Right Column - Transaction History & Logs */}
+          <div className="lg:col-span-1 space-y-6">
+            <TransactionHistory />
+            <SystemLogs />
+            <SecuritySettings />
+          </div>
+        </div>
+      </div>
+
+      <PrivateKeyModal />
+    </div>
+  );
+}
