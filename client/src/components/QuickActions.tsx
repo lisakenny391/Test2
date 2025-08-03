@@ -10,11 +10,19 @@ export default function QuickActions() {
   const queryClient = useQueryClient();
 
   const { data: wallets } = useQuery({
-    queryKey: ["/api/wallets"],
+    queryKey: ["wallets", "default_user"],
+    queryFn: async () => {
+      const response = await apiRequest("GET", "/api/wallets/default_user");
+      return response.json();
+    },
   });
 
   const { data: config } = useQuery({
-    queryKey: ["/api/transfer-config"],
+    queryKey: ["transfer-config", "default_user"],
+    queryFn: async () => {
+      const response = await apiRequest("GET", "/api/transfer-config/default_user");
+      return response.json();
+    },
   });
 
   const walletA = wallets?.find((w: any) => w.name === "Wallet A");
@@ -30,13 +38,14 @@ export default function QuickActions() {
         fromWalletId,
         toAddress,
         amount,
+        username: "default_user",
       });
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/wallets"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/system-logs"] });
+      queryClient.invalidateQueries({ queryKey: ["transactions", "default_user"] });
+      queryClient.invalidateQueries({ queryKey: ["wallets", "default_user"] });
+      queryClient.invalidateQueries({ queryKey: ["system-logs", "default_user"] });
       toast({
         title: "Transfer Initiated",
         description: "Manual transfer started successfully.",
@@ -53,11 +62,13 @@ export default function QuickActions() {
 
   const refreshBalancesMutation = useMutation({
     mutationFn: async () => {
-      const response = await apiRequest("POST", "/api/wallets/refresh/balance");
+      const response = await apiRequest("POST", "/api/wallets/refresh/balance", {
+        username: "default_user"
+      });
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/wallets"] });
+      queryClient.invalidateQueries({ queryKey: ["wallets", "default_user"] });
       toast({
         title: "Balances Updated",
         description: "Wallet balances refreshed successfully.",

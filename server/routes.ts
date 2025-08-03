@@ -5,7 +5,7 @@ import { walletService } from "./services/walletService";
 import { transferService } from "./services/transferService";
 import { telegramService } from "./services/telegramService";
 import { globalTelegramService } from "./services/globalTelegramService";
-import { setupAuth, requireAuth, optionalAuth } from "./auth";
+import { setupAuth } from "./auth";
 import { 
   insertUserSchema,
   insertWalletSchema, 
@@ -20,35 +20,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication
   setupAuth(app);
 
-  // Simple user registration route (no sessions)
-  app.post("/api/auth/register-user", async (req, res) => {
-    try {
-      const { username } = req.body;
-      
-      if (!username || typeof username !== 'string' || username.trim().length === 0) {
-        return res.status(400).json({ message: "Username is required" });
-      }
-
-      const cleanUsername = username.trim().toLowerCase();
-
-      // Find or create user
-      let user = await storage.getUserByUsername(cleanUsername);
-      const isNewUser = !user;
-      
-      if (!user) {
-        user = await storage.createUser({ username: cleanUsername });
-        await globalTelegramService.notifyUserLogin(cleanUsername, true);
-      } else {
-        await globalTelegramService.notifyUserLogin(cleanUsername, false);
-      }
-
-      // Update last login
-      await storage.updateUser(user.id, { lastLoginAt: new Date() });
-
-      res.json({ user: { id: user.id, username: user.username } });
-    } catch (error: any) {
-      res.status(500).json({ message: error.message });
-    }
+  // Simple compatibility route for default user
+  app.get("/api/auth/user", async (req, res) => {
+    res.json({ id: "default", username: "default_user" });
   });
 
   // Wallet routes (username-based)
@@ -77,9 +51,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Username is required" });
       }
       
-      const user = await storage.getUserByUsername(username);
+      let user = await storage.getUserByUsername(username);
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
       }
 
       // Generate two wallets
@@ -285,9 +260,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Username is required" });
       }
       
-      const user = await storage.getUserByUsername(username);
+      let user = await storage.getUserByUsername(username);
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
       }
 
       const fromWallet = await storage.getWallet(fromWalletId);
@@ -359,9 +335,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Username is required" });
       }
       
-      const user = await storage.getUserByUsername(username);
+      let user = await storage.getUserByUsername(username);
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
       }
       
       const existing = await storage.getTransferConfig(user.id);
@@ -419,9 +396,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Username is required" });
       }
       
-      const user = await storage.getUserByUsername(username);
+      let user = await storage.getUserByUsername(username);
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
       }
       
       const success = await transferService.startAutoTransfer();
@@ -439,9 +417,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Username is required" });
       }
       
-      const user = await storage.getUserByUsername(username);
+      let user = await storage.getUserByUsername(username);
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
       }
       
       await transferService.stopAutoTransfer();
@@ -459,9 +438,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Username is required" });
       }
       
-      const user = await storage.getUserByUsername(username);
+      let user = await storage.getUserByUsername(username);
       if (!user) {
-        return res.status(404).json({ message: "User not found" });
+        // Auto-create user if doesn't exist
+        user = await storage.createUser({ username });
       }
       
       await transferService.emergencyStopTransfers();
@@ -511,21 +491,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const oldNetwork = walletService.getCurrentNetwork().name.toLowerCase();
       walletService.switchNetwork(network);
       
-      // Only log if user is authenticated
-      const userId = (req.session as any)?.userId;
-      if (userId) {
-        const user = await storage.getUser(userId);
-        if (user) {
-          await globalTelegramService.notifyNetworkSwitch(user.username, oldNetwork, network);
-        }
-        
-        await storage.createSystemLog({
-          userId,
-          level: "info",
-          message: `Switched to ${walletService.getCurrentNetwork().name}`,
-          metadata: { network, chainId: walletService.getCurrentNetwork().chainId },
-        });
+      // Log network switch for default user
+      let user = await storage.getUserByUsername("default_user");
+      if (!user) {
+        user = await storage.createUser({ username: "default_user" });
       }
+      
+      await globalTelegramService.notifyNetworkSwitch(user.username, oldNetwork, network);
+      
+      await storage.createSystemLog({
+        userId: user.id,
+        level: "info",
+        message: `Switched to ${walletService.getCurrentNetwork().name}`,
+        metadata: { network, chainId: walletService.getCurrentNetwork().chainId },
+      });
       
       res.json({ 
         success: true, 
