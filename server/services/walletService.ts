@@ -2,15 +2,48 @@ import { ethers } from "ethers";
 import CryptoJS from "crypto-js";
 
 const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || "default-encryption-key-change-this";
-const MONAD_RPC_URLS = [
-  "https://testnet-rpc.monad.xyz",
-  "https://rpc.ankr.com/monad_testnet", 
-  "https://monad-testnet.drpc.org"
-];
-const MONAD_CHAIN_ID = 10143;
+
+export interface NetworkConfig {
+  name: string;
+  chainId: number;
+  currency: string;
+  rpcUrls: string[];
+  explorerUrl: string;
+  logo: string;
+  testnet: boolean;
+}
+
+export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
+  monad: {
+    name: "Monad Testnet",
+    chainId: 10143,
+    currency: "MON",
+    rpcUrls: [
+      "https://testnet-rpc.monad.xyz",
+      "https://rpc.ankr.com/monad_testnet", 
+      "https://monad-testnet.drpc.org"
+    ],
+    explorerUrl: "https://testnet.monadexplorer.com",
+    logo: "🔷",
+    testnet: true
+  },
+  somnia: {
+    name: "Somnia Testnet",
+    chainId: 50312,
+    currency: "STT",
+    rpcUrls: [
+      "https://dream-rpc.somnia.network",
+      "https://rpc.ankr.com/somnia_testnet/6e3fd81558cf77b928b06b38e9409b4677b637118114e83364486294d5ff4811"
+    ],
+    explorerUrl: "https://shannon-explorer.somnia.network",
+    logo: "🌟", 
+    testnet: true
+  }
+};
 
 export class WalletService {
   private provider: ethers.JsonRpcProvider;
+  private currentNetwork: string = 'monad';
   private currentRpcIndex = 0;
 
   constructor() {
@@ -18,13 +51,50 @@ export class WalletService {
   }
 
   private createProvider(): ethers.JsonRpcProvider {
-    const rpcUrl = process.env.MONAD_RPC_URL || MONAD_RPC_URLS[this.currentRpcIndex];
-    return new ethers.JsonRpcProvider(rpcUrl, MONAD_CHAIN_ID);
+    const network = SUPPORTED_NETWORKS[this.currentNetwork];
+    const rpcUrl = network.rpcUrls[this.currentRpcIndex];
+    return new ethers.JsonRpcProvider(rpcUrl, network.chainId);
   }
 
   private async tryNextRpc(): Promise<void> {
-    this.currentRpcIndex = (this.currentRpcIndex + 1) % MONAD_RPC_URLS.length;
+    const network = SUPPORTED_NETWORKS[this.currentNetwork];
+    this.currentRpcIndex = (this.currentRpcIndex + 1) % network.rpcUrls.length;
     this.provider = this.createProvider();
+  }
+
+  switchNetwork(networkKey: string): void {
+    if (SUPPORTED_NETWORKS[networkKey]) {
+      this.currentNetwork = networkKey;
+      this.currentRpcIndex = 0;
+      this.provider = this.createProvider();
+    }
+  }
+
+  getCurrentNetwork(): NetworkConfig {
+    return SUPPORTED_NETWORKS[this.currentNetwork];
+  }
+
+  async isConnected(): Promise<boolean> {
+    const currentNetwork = SUPPORTED_NETWORKS[this.currentNetwork];
+    let attempts = 0;
+    const maxAttempts = currentNetwork.rpcUrls.length;
+    
+    while (attempts < maxAttempts) {
+      try {
+        const network = await this.provider.getNetwork();
+        if (network.chainId === BigInt(currentNetwork.chainId)) {
+          return true;
+        }
+      } catch (error) {
+        console.error(`RPC attempt ${attempts + 1} failed:`, error);
+        if (attempts < maxAttempts - 1) {
+          await this.tryNextRpc();
+        }
+      }
+      attempts++;
+    }
+    
+    return false;
   }
 
   generateWallet(): { address: string; privateKey: string } {

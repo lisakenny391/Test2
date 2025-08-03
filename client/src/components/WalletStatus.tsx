@@ -1,22 +1,44 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Info, Eye, ExternalLink } from "lucide-react";
+import { Info, Eye, ExternalLink, RefreshCw } from "lucide-react";
 import { web3Service } from "@/lib/web3";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface WalletStatusProps {
   onShowPrivateKey?: (walletId: string, walletName: string) => void;
 }
 
 export default function WalletStatus({ onShowPrivateKey }: WalletStatusProps) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
   const { data: wallets } = useQuery({
     queryKey: ["/api/wallets"],
     refetchInterval: 10000,
   });
 
-  const walletA = wallets?.find((w: any) => w.name === "Wallet A");
-  const walletB = wallets?.find((w: any) => w.name === "Wallet B");
+  const walletArray = Array.isArray(wallets) ? wallets : [];
+  const walletA = walletArray.find((w: any) => w.name === "Wallet A");
+  const walletB = walletArray.find((w: any) => w.name === "Wallet B");
+
+  const refreshBalance = async (address: string) => {
+    try {
+      await apiRequest("POST", "/api/wallets/refresh-balance", { address });
+      queryClient.invalidateQueries({ queryKey: ["/api/wallets"] });
+      toast({
+        title: "Balance Refreshed",
+        description: `Updated balance for ${web3Service.formatAddress(address)}`,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Refresh Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
 
   const WalletCard = ({ wallet, name }: { wallet: any; name: string }) => (
     <div className="mb-6">
@@ -37,18 +59,29 @@ export default function WalletStatus({ onShowPrivateKey }: WalletStatusProps) {
                 size="sm"
                 onClick={() => web3Service.openInExplorer('address', wallet.address)}
                 className="text-primary hover:text-blue-300 p-1 h-auto"
-                title="View on Monad Explorer"
+                title={`View on ${web3Service.getCurrentNetwork().name} Explorer`}
               >
                 <ExternalLink className="w-3 h-3" />
               </Button>
             )}
           </div>
         </div>
-        <div className="flex justify-between text-sm">
+        <div className="flex justify-between text-sm items-center">
           <span className="text-gray-400">Balance:</span>
-          <span className="font-medium">
-            {wallet?.balance ? `${web3Service.formatAmount(wallet.balance)} MON` : "0 MON"}
-          </span>
+          <div className="flex items-center space-x-2">
+            <span className="font-medium">
+              {wallet?.balance ? `${web3Service.formatAmount(wallet.balance)} ${web3Service.getCurrentNetwork().currency}` : `0 ${web3Service.getCurrentNetwork().currency}`}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => refreshBalance(wallet?.address)}
+              className="text-primary hover:text-blue-300 p-1 h-auto"
+              title="Refresh Balance"
+            >
+              <RefreshCw className="w-3 h-3" />
+            </Button>
+          </div>
         </div>
         <div className="flex justify-between text-sm">
           <span className="text-gray-400">Private Key:</span>

@@ -27,10 +27,41 @@ export default function NetworkSwitcher({ onNetworkChange }: NetworkSwitcherProp
   const networks = web3Service.getAllNetworks();
   const currentNetwork = web3Service.getCurrentNetwork();
 
-  const handleNetworkChange = (networkKey: string) => {
-    setSelectedNetwork(networkKey);
-    web3Service.switchNetwork(networkKey);
-    onNetworkChange?.(networkKey);
+  const handleNetworkChange = async (networkKey: string) => {
+    try {
+      setSelectedNetwork(networkKey);
+      web3Service.switchNetwork(networkKey);
+      
+      // Call server to switch network
+      const response = await fetch('/api/network/switch', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ network: networkKey }),
+      });
+      
+      if (response.ok) {
+        // Refresh wallet balances after network switch
+        const walletsResponse = await fetch('/api/wallets');
+        if (walletsResponse.ok) {
+          const wallets = await walletsResponse.json();
+          for (const wallet of wallets) {
+            await fetch('/api/wallets/refresh-balance', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ address: wallet.address }),
+            });
+          }
+        }
+      }
+      
+      onNetworkChange?.(networkKey);
+    } catch (error) {
+      console.error('Network switch failed:', error);
+    }
   };
 
   const getNetworkFromKey = (key: string): NetworkConfig => {

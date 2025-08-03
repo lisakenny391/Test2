@@ -1,6 +1,6 @@
 import { storage } from "../storage";
 import { walletService } from "./walletService";
-import cron from "node-cron";
+import * as cron from "node-cron";
 
 export class TransferService {
   private transferJob: cron.ScheduledTask | null = null;
@@ -25,8 +25,6 @@ export class TransferService {
         if (this.isTransferInProgress || this.emergencyStop) return;
         
         await this.executeAutomaticTransfer();
-      }, {
-        scheduled: false
       });
 
       this.transferJob.start();

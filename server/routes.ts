@@ -254,9 +254,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Blockchain connection status
   app.get("/api/blockchain/status", async (req, res) => {
     try {
-      res.json({ connected: true });
+      const isConnected = await walletService.isConnected();
+      res.json({ connected: isConnected });
     } catch (error: any) {
       res.status(500).json({ error: "Failed to check connection", connected: false });
+    }
+  });
+
+  // Network switching route
+  app.post("/api/network/switch", async (req, res) => {
+    try {
+      const { network } = req.body;
+      if (!network || typeof network !== 'string') {
+        return res.status(400).json({ message: "Network parameter is required" });
+      }
+      
+      walletService.switchNetwork(network);
+      
+      await storage.createSystemLog({
+        level: "info",
+        message: `Switched to ${walletService.getCurrentNetwork().name}`,
+        metadata: { network, chainId: walletService.getCurrentNetwork().chainId },
+      });
+      
+      res.json({ 
+        success: true, 
+        currentNetwork: walletService.getCurrentNetwork() 
+      });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Get current network info
+  app.get("/api/network/current", async (req, res) => {
+    try {
+      res.json(walletService.getCurrentNetwork());
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Update wallet balance based on current network
+  app.post("/api/wallets/refresh-balance", async (req, res) => {
+    try {
+      const { address } = req.body;
+      if (!address) {
+        return res.status(400).json({ message: "Address is required" });
+      }
+      
+      const balance = await walletService.getBalance(address);
+      
+      // Update wallet balance in storage
+      const wallets = await storage.getWallets();
+      const wallet = wallets.find(w => w.address === address);
+      if (wallet) {
+        const updated = await storage.updateWallet(wallet.id, { balance });
+      }
+      
+      res.json({ 
+        success: true, 
+        balance, 
+        network: walletService.getCurrentNetwork().name,
+        currency: walletService.getCurrentNetwork().currency
+      });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
     }
   });
 
