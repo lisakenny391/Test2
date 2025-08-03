@@ -8,7 +8,7 @@ import {
   users, wallets, transactions, transferConfig, systemLogs, telegramSettings
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and } from "drizzle-orm";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
@@ -19,7 +19,7 @@ export interface IStorage {
   updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
 
   // Wallet operations
-  getWallets(userId: string): Promise<Wallet[]>;
+  getWallets(userId?: string): Promise<Wallet[]>;
   getWallet(id: string): Promise<Wallet | undefined>;
   getWalletByAddress(address: string): Promise<Wallet | undefined>;
   getWalletByName(userId: string, name: string): Promise<Wallet | undefined>;
@@ -34,7 +34,7 @@ export interface IStorage {
   updateTransaction(id: string, updates: Partial<Transaction>): Promise<Transaction | undefined>;
 
   // Transfer config operations
-  getTransferConfig(userId: string): Promise<TransferConfig | undefined>;
+  getTransferConfig(userId?: string): Promise<TransferConfig | undefined>;
   createTransferConfig(config: InsertTransferConfig): Promise<TransferConfig>;
   updateTransferConfig(userId: string, updates: Partial<TransferConfig>): Promise<TransferConfig | undefined>;
 
@@ -79,8 +79,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Wallet operations
-  async getWallets(userId: string): Promise<Wallet[]> {
-    return await db.select().from(wallets).where(eq(wallets.userId, userId));
+  async getWallets(userId?: string): Promise<Wallet[]> {
+    if (userId) {
+      return await db.select().from(wallets).where(eq(wallets.userId, userId));
+    }
+    return await db.select().from(wallets);
   }
 
   async getWallet(id: string): Promise<Wallet | undefined> {
@@ -95,8 +98,7 @@ export class DatabaseStorage implements IStorage {
 
   async getWalletByName(userId: string, name: string): Promise<Wallet | undefined> {
     const [wallet] = await db.select().from(wallets)
-      .where(eq(wallets.userId, userId))
-      .where(eq(wallets.name, name));
+      .where(and(eq(wallets.userId, userId), eq(wallets.name, name)));
     return wallet || undefined;
   }
 
@@ -119,7 +121,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteWallet(id: string): Promise<boolean> {
     const result = await db.delete(wallets).where(eq(wallets.id, id));
-    return result.count > 0;
+    return result.rowCount ? result.rowCount > 0 : false;
   }
 
   // Transaction operations
@@ -163,8 +165,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Transfer config operations
-  async getTransferConfig(userId: string): Promise<TransferConfig | undefined> {
-    const [config] = await db.select().from(transferConfig).where(eq(transferConfig.userId, userId));
+  async getTransferConfig(userId?: string): Promise<TransferConfig | undefined> {
+    if (userId) {
+      const [config] = await db.select().from(transferConfig).where(eq(transferConfig.userId, userId));
+      return config || undefined;
+    }
+    const [config] = await db.select().from(transferConfig);
     return config || undefined;
   }
 

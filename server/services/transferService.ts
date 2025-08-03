@@ -1,5 +1,6 @@
 import { storage } from "../storage";
 import { walletService } from "./walletService";
+import { globalTelegramService } from "./globalTelegramService";
 import * as cron from "node-cron";
 
 export class TransferService {
@@ -76,11 +77,79 @@ export class TransferService {
         return;
       }
 
-      const isAtoB = config.nextTransferDirection === "A_TO_B";
-      const fromWallet = isAtoB ? walletA : walletB;
-      const toWallet = isAtoB ? walletB : walletA;
+      // Update balances before transfer
+      const balanceA = await walletService.getBalance(walletA.address);
+      const balanceB = await walletService.getBalance(walletB.address);
+      
+      await storage.updateWallet(walletA.id, { balance: balanceA });
+      await storage.updateWallet(walletB.id, { balance: balanceB });
 
-      await this.logSystem("info", `Starting automatic transfer: ${fromWallet.name} → ${toWallet.name}`);
+      // Check if both wallets have insufficient funds
+      const transferAmountNum = parseFloat(config.transferAmount);
+      const balanceANum = parseFloat(balanceA);
+      const balanceBNum = parseFloat(balanceB);
+      const minBalance = 0.001; // Minimum balance required for gas
+
+      if (balanceANum <= minBalance && balanceBNum <= minBalance) {
+        await this.logSystem("warning", "Both wallets have insufficient funds. Stopping automatic transfers.");
+        await this.stopAutoTransfer();
+        
+        // Get user info for notifications
+        const user = await storage.getUser(config.userId!);
+        if (user) {
+          await globalTelegramService.notifyAutoTransferStop(user.username, "Both wallets have insufficient funds");
+          await globalTelegramService.notifyLowBalance(user.username, "Wallet A", balanceA, walletA.network);
+          await globalTelegramService.notifyLowBalance(user.username, "Wallet B", balanceB, walletB.network);
+        }
+        return;
+      }
+
+      let isAtoB = config.nextTransferDirection === "A_TO_B";
+      let fromWallet = isAtoB ? walletA : walletB;
+      let toWallet = isAtoB ? walletB : walletA;
+      let fromBalance = isAtoB ? balanceANum : balanceBNum;
+
+      // Check if current direction wallet has insufficient funds - switch direction
+      if (fromBalance < transferAmountNum + minBalance) {
+        const oldDirection = config.nextTransferDirection;
+        isAtoB = !isAtoB;
+        fromWallet = isAtoB ? walletA : walletB;
+        toWallet = isAtoB ? walletB : walletA;
+        fromBalance = isAtoB ? balanceANum : balanceBNum;
+        
+        const newDirection = isAtoB ? "A_TO_B" : "B_TO_A";
+        
+        // Update direction in config
+        await storage.updateTransferConfig(config.userId!, {
+          nextTransferDirection: newDirection,
+        });
+
+        const user = await storage.getUser(config.userId!);
+        if (user) {
+          await globalTelegramService.notifyDirectionSwitch(
+            user.username, 
+            oldDirection, 
+            newDirection, 
+            "Low balance in source wallet"
+          );
+        }
+
+        await this.logSystem("info", `Direction switched due to low balance: ${oldDirection} → ${newDirection}`);
+      }
+
+      // Final check - if switched direction also has insufficient funds
+      if (fromBalance < transferAmountNum + minBalance) {
+        await this.logSystem("warning", "Both directions have insufficient funds. Stopping automatic transfers.");
+        await this.stopAutoTransfer();
+        
+        const user = await storage.getUser(config.userId!);
+        if (user) {
+          await globalTelegramService.notifyAutoTransferStop(user.username, "Insufficient funds in both wallets");
+        }
+        return;
+      }
+
+      await this.logSystem("info", `Starting automatic transfer: ${fromWallet.name} → ${toWallet.name} (${config.transferAmount})`);
 
       const result = await this.executeTransfer(
         fromWallet.id,
@@ -92,17 +161,47 @@ export class TransferService {
       if (result.success) {
         // Toggle direction for next transfer
         const nextDirection = isAtoB ? "B_TO_A" : "A_TO_B";
-        await storage.updateTransferConfig({
+        await storage.updateTransferConfig(config.userId!, {
           nextTransferDirection: nextDirection,
           lastTransferAt: new Date(),
         });
 
         await this.logSystem("success", 
-          `✓ Auto transfer completed: ${fromWallet.name}→${toWallet.name} (${config.transferAmount} MON)`
+          `✓ Auto transfer completed: ${fromWallet.name}→${toWallet.name} (${config.transferAmount})`
         );
+
+        // Notify admin of successful transaction
+        const user = await storage.getUser(config.userId!);
+        if (user) {
+          await globalTelegramService.notifyTransaction(
+            user.username,
+            fromWallet.name,
+            toWallet.name,
+            config.transferAmount,
+            fromWallet.network,
+            "success",
+            result.transactionId,
+            true
+          );
+        }
+      } else {
+        await this.logSystem("error", `Auto transfer failed: ${result.error}`);
+        const user = await storage.getUser(config.userId!);
+        if (user) {
+          await globalTelegramService.notifyError(user.username, "Automatic transfer failed", result.error);
+        }
       }
     } catch (error: any) {
       await this.logSystem("error", `Auto transfer failed: ${error.message}`);
+      
+      // Try to get user info for error notification
+      const config = await storage.getTransferConfig();
+      if (config) {
+        const user = await storage.getUser(config.userId!);
+        if (user) {
+          await globalTelegramService.notifyError(user.username, "Transfer execution error", error.message);
+        }
+      }
     } finally {
       this.isTransferInProgress = false;
     }
@@ -180,6 +279,7 @@ export class TransferService {
 
   private async logSystem(level: string, message: string, metadata?: any): Promise<void> {
     await storage.createSystemLog({
+      userId: null,
       level,
       message,
       metadata,
@@ -192,7 +292,7 @@ export class TransferService {
     isTransferInProgress: boolean;
   } {
     return {
-      isRunning: this.transferJob?.running || false,
+      isRunning: !!this.transferJob,
       isEmergencyStopped: this.emergencyStop,
       isTransferInProgress: this.isTransferInProgress,
     };

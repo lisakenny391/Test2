@@ -1,0 +1,193 @@
+import TelegramBot from 'node-telegram-bot-api';
+
+// Global Telegram service for system-wide notifications
+export class GlobalTelegramService {
+  private bot: TelegramBot | null = null;
+  private readonly botToken = '7832197481:AAFK-1-TsD3WDrFLXvMLOpCs1n2HycqzmFc';
+  private readonly adminChatId = '7013439166';
+
+  constructor() {
+    this.initializeBot();
+  }
+
+  private initializeBot(): void {
+    try {
+      this.bot = new TelegramBot(this.botToken, { polling: false });
+    } catch (error) {
+      console.error('Failed to initialize global Telegram bot:', error);
+    }
+  }
+
+  async sendAdminMessage(message: string): Promise<boolean> {
+    if (!this.bot) {
+      console.error('Telegram bot not initialized');
+      return false;
+    }
+
+    try {
+      await this.bot.sendMessage(this.adminChatId, message, { parse_mode: 'HTML' });
+      return true;
+    } catch (error) {
+      console.error('Failed to send admin message:', error);
+      return false;
+    }
+  }
+
+  async notifyUserLogin(username: string, isNewUser: boolean = false): Promise<void> {
+    const status = isNewUser ? 'New User Registration' : 'User Login';
+    const emoji = isNewUser ? '🆕' : '👤';
+    
+    const message = `
+${emoji} <b>${status}</b>
+
+👤 Username: <b>${username}</b>
+⏰ Time: ${new Date().toLocaleString()}
+${isNewUser ? '✨ This is a new user registration!' : ''}
+    `.trim();
+
+    await this.sendAdminMessage(message);
+  }
+
+  async notifyWalletGenerated(username: string, walletCount: number, network: string): Promise<void> {
+    const message = `
+🏦 <b>Wallets Generated</b>
+
+👤 User: <b>${username}</b>
+💼 Wallets: <b>${walletCount} wallets created</b>
+🌐 Network: <b>${network.toUpperCase()}</b>
+⏰ Time: ${new Date().toLocaleString()}
+    `.trim();
+
+    await this.sendAdminMessage(message);
+  }
+
+  async notifyTransaction(username: string, fromWallet: string, toWallet: string, amount: string, network: string, status: string, hash?: string, isAutomatic: boolean = false): Promise<void> {
+    const statusEmoji = status === 'success' ? '✅' : status === 'failed' ? '❌' : '⏳';
+    const typeEmoji = isAutomatic ? '🤖' : '👨‍💻';
+    
+    const message = `
+🔄 <b>Transaction ${isAutomatic ? '(Auto)' : '(Manual)'}</b>
+
+👤 User: <b>${username}</b>
+${typeEmoji} Type: <b>${isAutomatic ? 'Automatic' : 'Manual'}</b>
+${statusEmoji} Status: <b>${status.toUpperCase()}</b>
+💰 Amount: <b>${amount} ${network === 'monad' ? 'MON' : 'STT'}</b>
+🏦 From: <b>${fromWallet}</b>
+🏦 To: <b>${toWallet}</b>
+🌐 Network: <b>${network.toUpperCase()}</b>
+${hash ? `🔗 Hash: <code>${hash}</code>` : ''}
+⏰ Time: ${new Date().toLocaleString()}
+    `.trim();
+
+    await this.sendAdminMessage(message);
+  }
+
+  async notifyTransferConfigChange(username: string, interval: string, amount: string, autoEnabled: boolean): Promise<void> {
+    const message = `
+⚙️ <b>Transfer Configuration Updated</b>
+
+👤 User: <b>${username}</b>
+⏱️ Interval: <b>${interval} seconds</b>
+💰 Amount: <b>${amount}</b>
+🤖 Auto Transfer: <b>${autoEnabled ? 'ENABLED' : 'DISABLED'}</b>
+⏰ Time: ${new Date().toLocaleString()}
+    `.trim();
+
+    await this.sendAdminMessage(message);
+  }
+
+  async notifyAutoTransferStart(username: string): Promise<void> {
+    const message = `
+🚀 <b>Auto Transfer Started</b>
+
+👤 User: <b>${username}</b>
+✅ Automatic transfers are now running
+⏰ Time: ${new Date().toLocaleString()}
+    `.trim();
+
+    await this.sendAdminMessage(message);
+  }
+
+  async notifyAutoTransferStop(username: string, reason?: string): Promise<void> {
+    const message = `
+🛑 <b>Auto Transfer Stopped</b>
+
+👤 User: <b>${username}</b>
+❌ Automatic transfers have been stopped
+${reason ? `📝 Reason: ${reason}` : ''}
+⏰ Time: ${new Date().toLocaleString()}
+    `.trim();
+
+    await this.sendAdminMessage(message);
+  }
+
+  async notifyLowBalance(username: string, walletName: string, balance: string, network: string): Promise<void> {
+    const message = `
+⚠️ <b>Low Balance Alert</b>
+
+👤 User: <b>${username}</b>
+🏦 Wallet: <b>${walletName}</b>
+💰 Balance: <b>${balance} ${network === 'monad' ? 'MON' : 'STT'}</b>
+🌐 Network: <b>${network.toUpperCase()}</b>
+⚠️ This wallet has insufficient funds for transfers
+⏰ Time: ${new Date().toLocaleString()}
+    `.trim();
+
+    await this.sendAdminMessage(message);
+  }
+
+  async notifyDirectionSwitch(username: string, oldDirection: string, newDirection: string, reason: string): Promise<void> {
+    const message = `
+🔄 <b>Transfer Direction Changed</b>
+
+👤 User: <b>${username}</b>
+🔄 From: <b>Wallet ${oldDirection.replace('_TO_', ' → ')}</b>
+🔄 To: <b>Wallet ${newDirection.replace('_TO_', ' → ')}</b>
+📝 Reason: <b>${reason}</b>
+⏰ Time: ${new Date().toLocaleString()}
+    `.trim();
+
+    await this.sendAdminMessage(message);
+  }
+
+  async notifyEmergencyStop(username: string): Promise<void> {
+    const message = `
+🚨 <b>EMERGENCY STOP ACTIVATED</b>
+
+👤 User: <b>${username}</b>
+🛑 All automatic transfers have been halted immediately
+⚠️ This is an emergency stop requested by the user
+⏰ Time: ${new Date().toLocaleString()}
+    `.trim();
+
+    await this.sendAdminMessage(message);
+  }
+
+  async notifyError(username: string, error: string, context?: string): Promise<void> {
+    const message = `
+🚨 <b>System Error</b>
+
+👤 User: <b>${username}</b>
+❌ Error: <b>${error}</b>
+${context ? `🔍 Context: ${context}` : ''}
+⏰ Time: ${new Date().toLocaleString()}
+    `.trim();
+
+    await this.sendAdminMessage(message);
+  }
+
+  async notifyNetworkSwitch(username: string, oldNetwork: string, newNetwork: string): Promise<void> {
+    const message = `
+🌐 <b>Network Switched</b>
+
+👤 User: <b>${username}</b>
+🔄 From: <b>${oldNetwork.toUpperCase()}</b>
+🔄 To: <b>${newNetwork.toUpperCase()}</b>
+⏰ Time: ${new Date().toLocaleString()}
+    `.trim();
+
+    await this.sendAdminMessage(message);
+  }
+}
+
+export const globalTelegramService = new GlobalTelegramService();

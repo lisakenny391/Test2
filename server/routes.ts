@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { walletService } from "./services/walletService";
 import { transferService } from "./services/transferService";
 import { telegramService } from "./services/telegramService";
+import { globalTelegramService } from "./services/globalTelegramService";
 import { setupAuth, requireAuth, optionalAuth } from "./auth";
 import { 
   insertUserSchema,
@@ -32,8 +33,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Find or create user
       let user = await storage.getUserByUsername(cleanUsername);
+      const isNewUser = !user;
+      
       if (!user) {
         user = await storage.createUser({ username: cleanUsername });
+        await globalTelegramService.notifyUserLogin(cleanUsername, true);
+      } else {
+        await globalTelegramService.notifyUserLogin(cleanUsername, false);
       }
 
       // Update last login
@@ -125,6 +131,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         metadata: { walletAAddress: walletA.address, walletBAddress: walletB.address, network },
       });
 
+      // Notify admin about wallet generation
+      await globalTelegramService.notifyWalletGenerated(user.username, 2, network);
+
       res.json({
         walletA: { ...walletA, privateKey: walletAData.privateKey },
         walletB: { ...walletB, privateKey: walletBData.privateKey },
@@ -177,7 +186,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       // Update balances
-      await transferService.updateWalletBalances(user.id);
+      await transferService.updateWalletBalances();
 
       await storage.createSystemLog({
         userId: user.id,
@@ -198,7 +207,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/wallets/refresh/balance", requireAuth, async (req, res) => {
     try {
       const user = (req as any).user;
-      await transferService.updateWalletBalances(user.id);
+      await transferService.updateWalletBalances();
       const wallets = await storage.getWallets(user.id);
       res.json(wallets);
     } catch (error: any) {
@@ -231,15 +240,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/transactions/manual", async (req, res) => {
+  app.post("/api/transactions/manual", requireAuth, async (req, res) => {
     try {
+      const user = (req as any).user;
       const { fromWalletId, toAddress, amount } = req.body;
+
+      const fromWallet = await storage.getWallet(fromWalletId);
+      const toWallet = await storage.getWalletByAddress(toAddress);
       
+      if (!fromWallet) {
+        return res.status(404).json({ message: "From wallet not found" });
+      }
+
       const result = await transferService.executeTransfer(fromWalletId, toAddress, amount, false);
       
       if (result.success) {
+        // Notify admin of manual transaction
+        await globalTelegramService.notifyTransaction(
+          user.username,
+          fromWallet.name,
+          toWallet?.name || `External (${toAddress.slice(0, 8)}...)`,
+          amount,
+          fromWallet.network,
+          "success",
+          result.transactionId,
+          false
+        );
+        
         res.json({ success: true, transactionId: result.transactionId });
       } else {
+        // Notify admin of failed transaction
+        await globalTelegramService.notifyTransaction(
+          user.username,
+          fromWallet.name,
+          toWallet?.name || `External (${toAddress.slice(0, 8)}...)`,
+          amount,
+          fromWallet.network,
+          "failed",
+          undefined,
+          false
+        );
+        
         res.status(400).json({ success: false, error: result.error });
       }
     } catch (error: any) {
@@ -287,10 +328,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         res.json(created);
       }
 
+      // Notify admin about configuration change
+      await globalTelegramService.notifyTransferConfigChange(
+        user.username, 
+        intervalSeconds, 
+        transferAmount, 
+        isAutoTransferEnabled
+      );
+
       if (isAutoTransferEnabled) {
-        await transferService.startAutoTransfer(user.id);
+        const success = await transferService.startAutoTransfer();
+        if (success) {
+          await globalTelegramService.notifyAutoTransferStart(user.username);
+        }
       } else {
-        await transferService.stopAutoTransfer(user.id);
+        await transferService.stopAutoTransfer();
+        await globalTelegramService.notifyAutoTransferStop(user.username, "Manual stop by user");
       }
     } catch (error: any) {
       res.status(500).json({ message: error.message });
@@ -301,7 +354,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/transfers/start", requireAuth, async (req, res) => {
     try {
       const user = (req as any).user;
-      const success = await transferService.startAutoTransfer(user.id);
+      const success = await transferService.startAutoTransfer();
       res.json({ success });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
@@ -311,16 +364,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/transfers/stop", requireAuth, async (req, res) => {
     try {
       const user = (req as any).user;
-      await transferService.stopAutoTransfer(user.id);
+      await transferService.stopAutoTransfer();
       res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
   });
 
-  app.post("/api/transfers/emergency-stop", async (req, res) => {
+  app.post("/api/transfers/emergency-stop", requireAuth, async (req, res) => {
     try {
+      const user = (req as any).user;
       await transferService.emergencyStopTransfers();
+      await globalTelegramService.notifyEmergencyStop(user.username);
       res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
@@ -363,11 +418,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Network parameter is required" });
       }
       
+      const oldNetwork = walletService.getCurrentNetwork().name.toLowerCase();
       walletService.switchNetwork(network);
       
       // Only log if user is authenticated
       const userId = (req.session as any)?.userId;
       if (userId) {
+        const user = await storage.getUser(userId);
+        if (user) {
+          await globalTelegramService.notifyNetworkSwitch(user.username, oldNetwork, network);
+        }
+        
         await storage.createSystemLog({
           userId,
           level: "info",
@@ -405,7 +466,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const balance = await walletService.getBalance(address);
       
       // Update wallet balance in storage
-      const wallets = await storage.getWallets();
+      const wallets = await storage.getWallets("");
       const wallet = wallets.find(w => w.address === address);
       if (wallet) {
         const updated = await storage.updateWallet(wallet.id, { balance });
