@@ -5,18 +5,18 @@ export function useUsername() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const storedUsername = localStorage.getItem('walletUsername');
+    const storedUsername = localStorage.getItem('wallet_username');
     setUsername(storedUsername);
     setIsLoading(false);
   }, []);
 
   const updateUsername = (newUsername: string) => {
-    localStorage.setItem('walletUsername', newUsername);
+    localStorage.setItem('wallet_username', newUsername);
     setUsername(newUsername);
   };
 
   const clearUsername = () => {
-    localStorage.removeItem('walletUsername');
+    localStorage.removeItem('wallet_username');
     setUsername(null);
   };
 
