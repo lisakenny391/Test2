@@ -33,7 +33,8 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
     currency: "STT",
     rpcUrls: [
       "https://dream-rpc.somnia.network",
-      "https://testnet-rpc.somnia.network"
+      "https://testnet-rpc.somnia.network",
+      "https://rpc.testnet.somnia.network"
     ],
     explorerUrl: "https://shannon-explorer.somnia.network",
     logo: "🌟", 
@@ -393,28 +394,39 @@ export class WalletService {
 
   validatePrivateKey(privateKey: string): boolean {
     try {
-      // Check basic format first
       if (!privateKey || typeof privateKey !== 'string') {
         return false;
       }
       
-      // Remove '0x' prefix if present
+      // Remove 0x prefix if present
       const cleanKey = privateKey.startsWith('0x') ? privateKey.slice(2) : privateKey;
       
-      // Check length (64 hex characters = 32 bytes)
+      // Must be exactly 64 hexadecimal characters (32 bytes)
       if (cleanKey.length !== 64) {
         return false;
       }
       
-      // Check if it's valid hex
+      // Check if it's valid hexadecimal
       if (!/^[0-9a-fA-F]+$/.test(cleanKey)) {
         return false;
       }
       
-      // Try to create wallet to ensure it's a valid private key
-      new ethers.Wallet('0x' + cleanKey);
+      // Ensure it's not all zeros or other invalid patterns
+      if (cleanKey === '0'.repeat(64) || cleanKey === 'f'.repeat(64)) {
+        return false;
+      }
+      
+      // Try to create a wallet to verify it's valid
+      const wallet = new ethers.Wallet('0x' + cleanKey);
+      
+      // Ensure wallet has a valid address
+      if (!wallet.address || !ethers.isAddress(wallet.address)) {
+        return false;
+      }
+      
       return true;
-    } catch {
+    } catch (error) {
+      console.error("Private key validation error:", error);
       return false;
     }
   }

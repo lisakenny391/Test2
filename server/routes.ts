@@ -171,17 +171,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Enhanced private key validation with specific error messages
+      if (!privateKeyA || !privateKeyB) {
+        return res.status(400).json({ 
+          message: "Both private keys are required", 
+          hint: "Please provide both Wallet A and Wallet B private keys"
+        });
+      }
+
       const privateKeyAValid = walletService.validatePrivateKey(privateKeyA);
       const privateKeyBValid = walletService.validatePrivateKey(privateKeyB);
       
       if (!privateKeyAValid || !privateKeyBValid) {
         const errors = [];
-        if (!privateKeyAValid) errors.push("Private Key A is invalid");
-        if (!privateKeyBValid) errors.push("Private Key B is invalid");
+        if (!privateKeyAValid) errors.push("Private Key A is invalid or improperly formatted");
+        if (!privateKeyBValid) errors.push("Private Key B is invalid or improperly formatted");
         return res.status(400).json({ 
-          message: "Invalid private keys", 
+          message: "Invalid private keys detected", 
           details: errors.join(", "),
-          hint: "Private keys must be 64 characters (32 bytes) in hexadecimal format"
+          hint: "Private keys must be exactly 64 hexadecimal characters (with or without 0x prefix)"
         });
       }
 
@@ -191,16 +198,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const testWalletB = new (await import("ethers")).ethers.Wallet(privateKeyB);
         
         // Verify addresses are different
-        if (testWalletA.address === testWalletB.address) {
+        if (testWalletA.address.toLowerCase() === testWalletB.address.toLowerCase()) {
           return res.status(400).json({ 
-            message: "Both private keys generate the same wallet address",
-            hint: "Please provide two different private keys"
+            message: "Both private keys generate identical wallet addresses",
+            hint: "Please provide two different private keys for Wallet A and Wallet B"
           });
         }
+
+        // Additional security check: Ensure both addresses are valid
+        if (!ethers.isAddress(testWalletA.address) || !ethers.isAddress(testWalletB.address)) {
+          return res.status(400).json({ 
+            message: "Private keys generate invalid wallet addresses",
+            hint: "Please verify your private keys are correct"
+          });
+        }
+
       } catch (walletError: any) {
         return res.status(400).json({ 
-          message: "Private keys cannot create valid wallets",
-          details: walletError.message
+          message: "Failed to create wallets from private keys",
+          details: walletError.message,
+          hint: "Verify your private keys are in the correct format"
         });
       }
 
