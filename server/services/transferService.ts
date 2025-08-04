@@ -138,12 +138,8 @@ export class TransferService {
       if (balanceANum <= minBalance && balanceBNum <= minBalance) {
         await this.logSystem("warning", "Both wallets have insufficient funds. Will auto-resume when balance is replenished.");
         
-        // Get user info for notifications
-        const user = await storage.getUser(config.userId!);
-        if (user) {
-          await globalTelegramService.notifyLowBalance(user.username, "Wallet A", balanceA, walletA.network);
-          await globalTelegramService.notifyLowBalance(user.username, "Wallet B", balanceB, walletB.network);
-        }
+        // Log low balance warning
+        await this.logSystem("warning", `Both wallets have insufficient funds: Wallet A (${balanceA}), Wallet B (${balanceB})`);
         return; // Don't stop auto transfer, just skip this iteration
       }
 
@@ -167,27 +163,18 @@ export class TransferService {
           nextTransferDirection: newDirection,
         });
 
-        const user = await storage.getUser(config.userId!);
-        if (user) {
-          await globalTelegramService.notifyDirectionSwitch(
-            user.username, 
-            oldDirection, 
-            newDirection, 
-            "Low balance in source wallet"
-          );
-        }
+        // Log direction switch
+        await this.logSystem("info", `Direction switch due to low balance: ${oldDirection} → ${newDirection}`);
 
-        await this.logSystem("info", `Direction switched due to low balance: ${oldDirection} → ${newDirection}`);
+
       }
 
       // Final check - if switched direction also has insufficient funds
       if (fromBalance < transferAmountNum + minBalance) {
         await this.logSystem("warning", "Both directions have insufficient funds. Will auto-resume when balance is replenished.");
         
-        const user = await storage.getUser(config.userId!);
-        if (user) {
-          await globalTelegramService.notifyLowBalance(user.username, fromWallet.name, fromBalance.toString(), fromWallet.network);
-        }
+        // Log insufficient balance
+        await this.logSystem("warning", `Insufficient balance for transfer: ${fromWallet.name} (${fromBalance})`);
         return; // Don't stop auto transfer, just skip this iteration
       }
 
@@ -250,29 +237,24 @@ export class TransferService {
           // Get the actual transaction from database to get blockchain hash
           const transaction = await storage.getTransaction(result.transactionId);
           
-          // Use enhanced notification with all the smart features
-          await globalTelegramService.notifyTransaction(
-            user.username,
-            fromWallet.name,
-            toWallet.name,
-            config.transferAmount,
-            fromWallet.network,
-            "success",
-            transaction?.transactionHash || undefined,
-            true,
-            fromWallet.address,
-            toWallet.address,
-            transaction?.createdAt || undefined,
-            transactionNumber,
-            { walletA: currentBalanceA, walletB: currentBalanceB },
-            remainingTransactions
-          );
+          // Enhanced Telegram notification with improved calculations
+          if (transaction) {
+            const { telegramService } = await import('./telegramService');
+            await telegramService.notifyTransaction(
+              user.id,
+              transaction,
+              transactionNumber,
+              { walletA: currentBalanceA, walletB: currentBalanceB },
+              remainingTransactions
+            );
+          }
         }
       } else {
         await this.logSystem("error", `Auto transfer failed: ${result.error}`);
         const user = await storage.getUser(config.userId!);
         if (user) {
-          await globalTelegramService.notifyError(user.username, "Automatic transfer failed", result.error || "Unknown error");
+          const { telegramService } = await import('./telegramService');
+          await telegramService.notifyError(user.id, "Automatic transfer failed", result.error || "Unknown error");
         }
       }
     } catch (error: any) {
@@ -283,7 +265,8 @@ export class TransferService {
       if (config) {
         const user = await storage.getUser(config.userId!);
         if (user) {
-          await globalTelegramService.notifyError(user.username, "Transfer execution error", error.message);
+          const { telegramService } = await import('./telegramService');
+          await telegramService.notifyError(user.id, "Transfer execution error", error.message);
         }
       }
     } finally {
@@ -675,18 +658,7 @@ export class TransferService {
     };
   }
 
-  private async logSystem(level: "info" | "warning" | "error", message: string) {
-    try {
-      await storage.createSystemLog({
-        userId: "default_user",
-        level,
-        message,
-        timestamp: new Date(),
-      });
-    } catch (error) {
-      console.error("Failed to log system message:", error);
-    }
-  }
+
 
   private async sendExternalTransferNotification(transaction: any, fromWallet: any, result: any) {
     try {

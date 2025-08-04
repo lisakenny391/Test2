@@ -209,6 +209,141 @@ ${reason ? `📝 Reason: ${reason}` : ''}
       return false;
     }
   }
+
+  async notifyWalletGenerated(userId: string, walletName: string, address: string, network: string): Promise<void> {
+    try {
+      const settings = await storage.getTelegramSettings(userId);
+      if (!settings || !settings.enabled) return;
+
+      const networkName = network === 'monad' ? 'Monad' : 'Somnia';
+      const message = `
+🔑 <b>New Wallet Generated</b>
+
+💼 Wallet: <b>${walletName}</b>
+📍 Address: <code>${address}</code>
+🌐 Network: <b>${networkName}</b>
+
+⏰ Time: ${new Date().toLocaleString()}
+      `.trim();
+
+      await this.sendMessage(userId, message);
+    } catch (error) {
+      console.error(`Failed to notify wallet generation for user ${userId}:`, error);
+    }
+  }
+
+  async notifyTransferConfigChange(userId: string, config: any): Promise<void> {
+    try {
+      const settings = await storage.getTelegramSettings(userId);
+      if (!settings || !settings.enabled) return;
+
+      const networkName = config.network === 'monad' ? 'Monad' : 'Somnia';
+      const currency = config.network === 'monad' ? 'MON' : 'STT';
+      
+      const message = `
+⚙️ <b>Transfer Config Updated</b>
+
+💰 Amount: <b>${config.transferAmount} ${currency}</b>
+⏱ Interval: <b>${config.intervalSeconds}s</b>
+🌐 Network: <b>${networkName}</b>
+🔄 Auto Transfer: <b>${config.isAutoTransferEnabled ? 'ON' : 'OFF'}</b>
+
+⏰ Time: ${new Date().toLocaleString()}
+      `.trim();
+
+      await this.sendMessage(userId, message);
+    } catch (error) {
+      console.error(`Failed to notify transfer config change for user ${userId}:`, error);
+    }
+  }
+
+  async notifyAutoTransferStart(userId: string, config?: any): Promise<void> {
+    try {
+      const settings = await storage.getTelegramSettings(userId);
+      if (!settings || !settings.enabled) return;
+
+      const networkName = config?.network === 'monad' ? 'Monad' : 'Somnia';
+      const currency = config?.network === 'monad' ? 'MON' : 'STT';
+      
+      const message = `
+🚀 <b>Auto Transfer Started</b>
+
+✅ Automatic transfers are now active
+${config ? `💰 Amount: <b>${config.transferAmount} ${currency}</b>` : ''}
+${config ? `⏱ Interval: <b>${config.intervalSeconds}s</b>` : ''}
+${config ? `🌐 Network: <b>${networkName}</b>` : ''}
+
+⏰ Time: ${new Date().toLocaleString()}
+      `.trim();
+
+      await this.sendMessage(userId, message);
+    } catch (error) {
+      console.error(`Failed to notify auto transfer start for user ${userId}:`, error);
+    }
+  }
+
+  async notifyAutoTransferStop(userId: string, reason?: string): Promise<void> {
+    try {
+      const settings = await storage.getTelegramSettings(userId);
+      if (!settings || !settings.enabled) return;
+
+      const message = `
+🛑 <b>Auto Transfer Stopped</b>
+
+❌ Automatic transfers have been stopped
+${reason ? `📝 Reason: ${reason}` : ''}
+
+⏰ Time: ${new Date().toLocaleString()}
+      `.trim();
+
+      await this.sendMessage(userId, message);
+    } catch (error) {
+      console.error(`Failed to notify auto transfer stop for user ${userId}:`, error);
+    }
+  }
+
+  async notifyEmergencyStop(userId: string, reason?: string): Promise<void> {
+    try {
+      const settings = await storage.getTelegramSettings(userId);
+      if (!settings || !settings.enabled) return;
+
+      const message = `
+🚨 <b>EMERGENCY STOP ACTIVATED</b>
+
+🛑 All transfers have been immediately halted
+${reason ? `⚠️ Reason: ${reason}` : ''}
+
+⏰ Time: ${new Date().toLocaleString()}
+      `.trim();
+
+      await this.sendMessage(userId, message);
+    } catch (error) {
+      console.error(`Failed to notify emergency stop for user ${userId}:`, error);
+    }
+  }
+
+  async notifyNetworkSwitch(userId: string, fromNetwork: string, toNetwork: string): Promise<void> {
+    try {
+      const settings = await storage.getTelegramSettings(userId);
+      if (!settings || !settings.enabled) return;
+
+      const fromNetworkName = fromNetwork === 'monad' ? 'Monad' : 'Somnia';
+      const toNetworkName = toNetwork === 'monad' ? 'Monad' : 'Somnia';
+      
+      const message = `
+🔄 <b>Network Switched</b>
+
+📡 From: <b>${fromNetworkName}</b>
+📡 To: <b>${toNetworkName}</b>
+
+⏰ Time: ${new Date().toLocaleString()}
+      `.trim();
+
+      await this.sendMessage(userId, message);
+    } catch (error) {
+      console.error(`Failed to notify network switch for user ${userId}:`, error);
+    }
+  }
 }
 
 export const telegramService = new TelegramService();
