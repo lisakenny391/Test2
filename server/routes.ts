@@ -17,6 +17,7 @@ import {
 } from "@shared/schema";
 import { z } from "zod";
 import { nanoid } from "nanoid";
+import CryptoJS from "crypto-js";
 
 const generateId = () => nanoid();
 
@@ -148,92 +149,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { username, privateKeyA, privateKeyB, network = "monad" } = req.body;
       
-      if (!username) {
-        return res.status(400).json({ message: "Username is required" });
-      }
-      
-      let user = await storage.getUserByUsername(username);
-      if (!user) {
-        try {
-          // Auto-create user if doesn't exist
-          user = await storage.createUser({ username });
-        } catch (createError: any) {
-          // If user creation fails due to duplicate, try to get the user again
-          if (createError.message?.includes('duplicate') || createError.code === '23505') {
-            user = await storage.getUserByUsername(username);
-            if (!user) {
-              throw createError; // Re-throw if still can't find user
-            }
-          } else {
-            throw createError;
-          }
-        }
+      if (!username || !privateKeyA || !privateKeyB) {
+        return res.status(400).json({ message: "All fields required" });
       }
 
-      // Enhanced private key validation with specific error messages
-      if (!privateKeyA || !privateKeyB) {
-        return res.status(400).json({ 
-          message: "Both private keys are required", 
-          hint: "Please provide both Wallet A and Wallet B private keys"
-        });
-      }
+      // Create test wallets to validate private keys
+      const { ethers } = await import("ethers");
+      const walletA = new ethers.Wallet(privateKeyA);
+      const walletB = new ethers.Wallet(privateKeyB);
 
-      const privateKeyAValid = walletService.validatePrivateKey(privateKeyA);
-      const privateKeyBValid = walletService.validatePrivateKey(privateKeyB);
-      
-      if (!privateKeyAValid || !privateKeyBValid) {
-        const errors = [];
-        if (!privateKeyAValid) errors.push("Private Key A is invalid or improperly formatted");
-        if (!privateKeyBValid) errors.push("Private Key B is invalid or improperly formatted");
-        return res.status(400).json({ 
-          message: "Invalid private keys detected", 
-          details: errors.join(", "),
-          hint: "Private keys must be exactly 64 hexadecimal characters (with or without 0x prefix)"
-        });
-      }
-
-      // Additional validation: ensure private keys can create valid wallets
+      // Get or create user
+      let user;
       try {
-        const { ethers } = await import("ethers");
-        
-        // Simple validation before creating wallets
-        const cleanKeyA = privateKeyA.startsWith('0x') ? privateKeyA.slice(2) : privateKeyA;
-        const cleanKeyB = privateKeyB.startsWith('0x') ? privateKeyB.slice(2) : privateKeyB;
-        
-        if (cleanKeyA.length !== 64 || cleanKeyB.length !== 64) {
-          return res.status(400).json({ 
-            message: "Invalid private key length",
-            hint: "Private keys must be exactly 64 hexadecimal characters"
-          });
-        }
-        
-        if (!/^[0-9a-fA-F]+$/.test(cleanKeyA) || !/^[0-9a-fA-F]+$/.test(cleanKeyB)) {
-          return res.status(400).json({ 
-            message: "Invalid private key format",
-            hint: "Private keys must contain only hexadecimal characters (0-9, a-f, A-F)"
-          });
-        }
-        
-        const testWalletA = new ethers.Wallet(privateKeyA);
-        const testWalletB = new ethers.Wallet(privateKeyB);
-        
-        // Note: Both private keys can be the same since blockchains are Ethereum-compatible
-        // This allows users to use the same wallet on both networks if desired
-
-        // Additional security check: Ensure both addresses are valid
-        if (!ethers.isAddress(testWalletA.address) || !ethers.isAddress(testWalletB.address)) {
-          return res.status(400).json({ 
-            message: "Private keys generate invalid wallet addresses",
-            hint: "Please verify your private keys are correct"
-          });
-        }
-
-      } catch (walletError: any) {
-        return res.status(400).json({ 
-          message: "Failed to create wallets from private keys",
-          details: walletError.message || "Invalid private key format",
-          hint: "Verify your private keys are in the correct format (64 hexadecimal characters)"
-        });
+        user = await storage.getUserByUsername(username);
+      } catch (error) {
+        user = null;
+      }
+      
+      if (!user) {
+        user = await storage.createUser({ username });
       }
 
       // Clear existing wallets
@@ -242,50 +176,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.deleteWallet(wallet.id);
       }
 
-      const { ethers } = await import("ethers");
-      const walletA = new ethers.Wallet(privateKeyA);
-      const walletB = new ethers.Wallet(privateKeyB);
+      // Create encrypted private keys  
+      const encryptedKeyA = CryptoJS.AES.encrypt(privateKeyA, 'ultra-secure-key').toString();
+      const encryptedKeyB = CryptoJS.AES.encrypt(privateKeyB, 'ultra-secure-key').toString();
 
-      const chainId = network === "monad" ? "10143" : "50312";
-
-      const createdWalletA = await storage.createWallet({
+      // Create new wallets
+      const walletDataA = {
         userId: user.id,
         address: walletA.address,
-        encryptedPrivateKey: walletService.encryptPrivateKey(privateKeyA),
+        encryptedPrivateKey: encryptedKeyA,
         name: "Wallet A",
         network,
-        chainId,
+        chainId: network === "monad" ? "10143" : "50312",
         balance: "0",
         isActive: true,
-      });
+      };
 
-      const createdWalletB = await storage.createWallet({
+      const walletDataB = {
         userId: user.id,
         address: walletB.address,
-        encryptedPrivateKey: walletService.encryptPrivateKey(privateKeyB),
+        encryptedPrivateKey: encryptedKeyB,
         name: "Wallet B",
         network,
-        chainId,
+        chainId: network === "monad" ? "10143" : "50312", 
         balance: "0",
         isActive: true,
-      });
+      };
 
-      // Update balances
-      await transferService.updateWalletBalances();
+      console.log("Creating wallet A with data:", walletDataA);
+      const createdWalletA = await storage.createWallet(walletDataA);
+      console.log("Created wallet A:", createdWalletA);
 
+      console.log("Creating wallet B with data:", walletDataB);
+      const createdWalletB = await storage.createWallet(walletDataB);
+      console.log("Created wallet B:", createdWalletB);
+
+      // Log success
       await storage.createSystemLog({
         userId: user.id,
         level: "success",
         message: "✓ Private keys imported successfully",
-        metadata: { walletAAddress: createdWalletA.address, walletBAddress: createdWalletB.address },
+        metadata: { 
+          walletAAddress: createdWalletA.address, 
+          walletBAddress: createdWalletB.address,
+          network
+        },
       });
 
       res.json({
+        success: true,
+        message: "Private keys imported successfully",
+        timestamp: Date.now(),
         walletA: { ...createdWalletA, privateKey: privateKeyA },
         walletB: { ...createdWalletB, privateKey: privateKeyB },
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      console.error("Import error:", error);
+      res.status(500).json({ message: error.message || "Failed to import private keys" });
     }
   });
 
