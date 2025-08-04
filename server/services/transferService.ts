@@ -354,21 +354,46 @@ export class TransferService {
       const result = await walletService.sendTransaction(privateKey, toAddress, amount);
 
       if (result.success) {
+        // Determine transaction type for enhanced labeling
+        const transactionType = result.transactionType || "success";
+        const finalHash = result.replacementHash || result.hash;
+        
         await storage.updateTransaction(transaction.id, {
           status: "success",
-          transactionHash: result.hash,
+          transactionHash: finalHash,
           gasUsed: result.gasUsed,
+          transactionType: transactionType,
+          replacementHash: result.replacementHash || null,
         });
 
         // Update balances
         await this.updateWalletBalances();
 
+        // Log enhanced transaction info
+        if (result.transactionType === "replaced") {
+          await this.logSystem("info", `Transaction replaced successfully. Original: ${result.hash}, Replacement: ${result.replacementHash}`);
+        } else if (result.transactionType === "retried") {
+          await this.logSystem("info", `Transaction retried successfully due to nonce conflict: ${result.hash}`);
+        }
+
         return { success: true, transactionId: transaction.id };
       } else {
+        // Handle different failure types
+        const transactionType = result.transactionType || "failed";
+        
         await storage.updateTransaction(transaction.id, {
           status: "failed",
           errorMessage: result.error,
+          transactionType: transactionType,
+          replacementHash: result.replacementHash || null,
         });
+
+        // Enhanced error logging
+        if (result.transactionType === "cancelled") {
+          await this.logSystem("warning", `Transaction cancelled: ${result.error}`);
+        } else if (result.transactionType === "nonce_failed") {
+          await this.logSystem("error", `Nonce conflict resolution failed: ${result.error}`);
+        }
 
         return { success: false, error: result.error };
       }

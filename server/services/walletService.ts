@@ -361,29 +361,36 @@ export class WalletService {
     fromPrivateKey: string,
     toAddress: string,
     amount: string
-  ): Promise<{ success: boolean; hash?: string; error?: string; gasUsed?: string }> {
+  ): Promise<{ success: boolean; hash?: string; error?: string; gasUsed?: string; replacementHash?: string; transactionType?: string }> {
+    let wallet: ethers.Wallet;
+    
     try {
-      const wallet = new ethers.Wallet(fromPrivateKey, this.provider);
+      wallet = new ethers.Wallet(fromPrivateKey, this.provider);
       const amountWei = ethers.parseEther(amount);
 
-      // Check balance first
+      // Check balance first with retry mechanism
       const balance = await this.provider.getBalance(wallet.address);
       if (balance < amountWei) {
         return {
           success: false,
           error: "Insufficient balance",
+          transactionType: "failed"
         };
       }
 
+      // Get fresh nonce to avoid nonce conflicts
+      const nonce = await this.provider.getTransactionCount(wallet.address, 'pending');
+      
       const tx = await wallet.sendTransaction({
         to: toAddress,
         value: amountWei,
         gasLimit: 21000, // Standard ETH transfer gas limit
+        nonce: nonce, // Use fresh nonce
       });
 
-      // Wait for transaction confirmation with timeout
+      // Wait for transaction confirmation with enhanced error handling
       const receipt = await Promise.race([
-        tx.wait(),
+        tx.wait(1), // Wait for 1 confirmation
         new Promise((_, reject) => 
           setTimeout(() => reject(new Error('Transaction confirmation timeout after 60 seconds')), 60000)
         )
@@ -393,12 +400,67 @@ export class WalletService {
         success: true,
         hash: tx.hash,
         gasUsed: receipt?.gasUsed?.toString(),
+        transactionType: "success"
       };
     } catch (error: any) {
       console.error("Transaction error:", error);
+      
+      // Handle transaction replacement scenarios
+      if (error.code === 'TRANSACTION_REPLACED') {
+        const replacementHash = error.replacement?.hash;
+        const cancelled = error.cancelled;
+        
+        if (cancelled) {
+          return {
+            success: false,
+            error: "Transaction was cancelled",
+            replacementHash: replacementHash,
+            transactionType: "cancelled"
+          };
+        } else {
+          // Transaction was replaced but succeeded
+          return {
+            success: true,
+            hash: replacementHash,
+            gasUsed: error.receipt?.gasUsed?.toString(),
+            replacementHash: replacementHash,
+            transactionType: "replaced"
+          };
+        }
+      } else if (error.code === 'NONCE_EXPIRED' || error.message?.includes('nonce')) {
+        // Retry with fresh nonce - ensure wallet is properly initialized
+        try {
+          if (!wallet) {
+            wallet = new ethers.Wallet(fromPrivateKey, this.provider);
+          }
+          const freshNonce = await this.provider.getTransactionCount(wallet.address, 'latest');
+          const retryTx = await wallet.sendTransaction({
+            to: toAddress,
+            value: ethers.parseEther(amount),
+            gasLimit: 21000,
+            nonce: freshNonce,
+          });
+          
+          const retryReceipt = await retryTx.wait(1);
+          return {
+            success: true,
+            hash: retryTx.hash,
+            gasUsed: retryReceipt?.gasUsed?.toString(),
+            transactionType: "retried"
+          };
+        } catch (retryError: any) {
+          return {
+            success: false,
+            error: `Nonce retry failed: ${retryError.message}`,
+            transactionType: "nonce_failed"
+          };
+        }
+      }
+      
       return {
         success: false,
         error: error.message || "Transaction failed",
+        transactionType: "failed"
       };
     }
   }

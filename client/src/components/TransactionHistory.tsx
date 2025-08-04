@@ -34,8 +34,20 @@ export default function TransactionHistory() {
     return `${Math.floor(diffInSeconds / 86400)}d ago`;
   };
 
-  // Enhanced transaction type labeling
+  // Enhanced transaction type labeling with replacement handling
   const getTransactionLabel = (tx: any) => {
+    // Check for enhanced transaction types first
+    if (tx.transactionType === "replaced") {
+      return "REPLACED"; // Transaction was replaced
+    }
+    if (tx.transactionType === "cancelled") {
+      return "CANCELLED"; // Transaction was cancelled
+    }
+    if (tx.transactionType === "retried") {
+      return "RETRIED"; // Transaction was retried due to nonce conflict
+    }
+    
+    // Standard labeling
     if (tx.toAddress && !tx.toAddress.includes("Wallet")) {
       return "EXTERNAL"; // External wallet transfer
     }
@@ -50,6 +62,17 @@ export default function TransactionHistory() {
 
   const getTransactionDescription = (tx: any) => {
     const label = getTransactionLabel(tx);
+    
+    // Enhanced descriptions for different transaction types
+    if (label === "REPLACED") {
+      return `Transaction replaced by network`;
+    }
+    if (label === "CANCELLED") {
+      return `Transaction cancelled by network`;
+    }
+    if (label === "RETRIED") {
+      return `Transaction retried (nonce conflict resolved)`;
+    }
     if (label === "EXTERNAL") {
       return `Transfer to ${tx.toAddress.slice(0, 8)}...`;
     }

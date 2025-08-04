@@ -46,9 +46,11 @@ export const transactions = pgTable("transactions", {
   chainId: numeric("chain_id", { precision: 10, scale: 0 }).notNull().default("10143"),
   transactionHash: text("transaction_hash"),
   status: text("status").notNull(), // "pending", "success", "failed"
-  direction: text("direction").notNull(), // "A_TO_B", "B_TO_A"
+  direction: text("direction").notNull(), // "A_TO_B", "B_TO_A", "EXTERNAL", "BULK_EXTERNAL"
   isAutomatic: boolean("is_automatic").default(false),
+  transactionType: text("transaction_type").default("internal"), // "internal", "external", "bulk", "replaced", "cancelled"
   errorMessage: text("error_message"),
+  replacementHash: text("replacement_hash"), // Hash of replacement transaction if replaced
   gasUsed: numeric("gas_used", { precision: 18, scale: 0 }),
   createdAt: timestamp("created_at").defaultNow(),
 });
