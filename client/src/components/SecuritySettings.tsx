@@ -109,15 +109,14 @@ export default function SecuritySettings() {
         </div>
 
         <div>
-          <Label className="text-gray-300 mb-2">Session Timeout (minutes)</Label>
+          <Label className="text-gray-300 mb-2">Auto Session Timeout (DISABLED for ultra-fast access)</Label>
           <Input
-            type="number"
-            value={sessionTimeout}
-            onChange={(e) => setSessionTimeout(e.target.value)}
-            min="5"
-            max="120"
-            className="bg-gray-700 border-gray-600 text-white text-sm"
+            type="text"
+            value="Never Expires - Ultra-Speed Mode"
+            disabled
+            className="bg-gray-900 border-gray-600 text-green-400 text-sm font-mono"
           />
+          <p className="text-xs text-gray-400 mt-1">Sessions never expire automatically for maximum performance and convenience.</p>
         </div>
 
         {/* Emergency Controls */}

@@ -4,29 +4,29 @@ import type { Express, RequestHandler } from 'express';
 import { storage } from './storage';
 
 export function getSession() {
-  const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
+  // Remove automatic session expiration - sessions persist indefinitely
   const pgStore = connectPg(session);
   const sessionStore = new pgStore({
     conString: process.env.DATABASE_URL,
     createTableIfMissing: false,
-    ttl: sessionTtl,
+    ttl: 365 * 24 * 60 * 60 * 1000, // 1 year - effectively no expiration
     tableName: 'sessions',
   });
   
   return session({
-    secret: process.env.SESSION_SECRET || 'your-secret-key-here',
+    secret: process.env.SESSION_SECRET || 'ultra-secure-monad-transfer-key-2024',
     store: sessionStore,
     resave: false,
     saveUninitialized: false,
-    name: 'connect.sid',
+    name: 'monad_sid',
     cookie: {
       httpOnly: true,
       secure: false, // Set to true in production with HTTPS
-      maxAge: sessionTtl,
+      maxAge: 365 * 24 * 60 * 60 * 1000, // 1 year - effectively no expiration
       sameSite: 'lax',
       path: '/'
     },
-    rolling: true
+    rolling: false // Disable rolling sessions to prevent auto expiration
   });
 }
 

@@ -43,34 +43,107 @@ export class Web3Service {
   private currentNetwork: string = 'monad';
   private currentRpcIndex = 0;
 
+  private connectionPool: Map<string, ethers.JsonRpcProvider> = new Map();
+  private balanceCache: Map<string, { balance: string; timestamp: number }> = new Map();
+  private readonly CACHE_DURATION = 500; // 0.5 seconds for ultra-fast performance
+  private readonly ULTRA_FAST_TIMEOUT = 2000; // 2 seconds timeout
+
   constructor() {
     this.provider = this.createProvider();
+    this.startPerformanceOptimizations();
   }
 
   private createProvider(): ethers.JsonRpcProvider {
     const network = SUPPORTED_NETWORKS[this.currentNetwork];
     const rpcUrl = network.rpcUrls[this.currentRpcIndex];
+    const poolKey = `${this.currentNetwork}-${rpcUrl}`;
     
-    // Create provider with timeout configurations to prevent hanging connections
+    // Use connection pool for ultra-fast performance
+    if (this.connectionPool.has(poolKey)) {
+      return this.connectionPool.get(poolKey)!;
+    }
+    
+    // Create ultra-optimized provider with advanced configurations
     const provider = new ethers.JsonRpcProvider(rpcUrl, network.chainId, {
-      polling: false, // Disable polling for better performance
+      polling: false, // Disable polling for maximum performance
+      batchMaxCount: 20, // Increased batch size for concurrent operations
+      batchMaxSize: 2048 * 1024, // 2MB batch size for bulk operations
+      batchStallTime: 5, // 5ms stall time for faster batching
     });
     
-    // Set custom timeout for provider calls (10 seconds)
+    // Set ultra-fast timeout for sub-0.5 second responses
     try {
-      provider._getConnection().timeout = 10000;
+      provider._getConnection().timeout = this.ULTRA_FAST_TIMEOUT;
     } catch (error) {
-      // Fallback for different ethers versions
       console.warn("Could not set provider timeout:", error);
     }
     
+    // Add to connection pool for reuse
+    this.connectionPool.set(poolKey, provider);
+    
     return provider;
+  }
+
+  private startPerformanceOptimizations(): void {
+    // Clean cache every 30 seconds to prevent memory leaks
+    setInterval(() => {
+      const now = Date.now();
+      const cacheEntries = Array.from(this.balanceCache.entries());
+      for (const [key, cache] of cacheEntries) {
+        if (now - cache.timestamp > this.CACHE_DURATION * 10) {
+          this.balanceCache.delete(key);
+        }
+      }
+    }, 30000);
   }
 
   private async tryNextRpc(): Promise<void> {
     const network = SUPPORTED_NETWORKS[this.currentNetwork];
     this.currentRpcIndex = (this.currentRpcIndex + 1) % network.rpcUrls.length;
     this.provider = this.createProvider();
+  }
+
+  // Ultra-fast balance fetching with intelligent caching
+  async getBalance(address: string): Promise<string> {
+    const cacheKey = `${address}-${this.currentNetwork}`;
+    const cached = this.balanceCache.get(cacheKey);
+    const now = Date.now();
+    
+    // Return cached result for ultra-fast performance
+    if (cached && (now - cached.timestamp) < this.CACHE_DURATION) {
+      return cached.balance;
+    }
+    
+    try {
+      const balance = await Promise.race([
+        this.provider.getBalance(address),
+        new Promise<bigint>((_, reject) => 
+          setTimeout(() => reject(new Error('Balance timeout')), this.ULTRA_FAST_TIMEOUT)
+        )
+      ]);
+      
+      const formattedBalance = ethers.formatEther(balance);
+      
+      // Cache for ultra-fast subsequent calls
+      this.balanceCache.set(cacheKey, {
+        balance: formattedBalance,
+        timestamp: now
+      });
+      
+      return formattedBalance;
+    } catch (error) {
+      console.error(`Balance fetch error for ${address}:`, error);
+      
+      // Fallback to RPC rotation
+      await this.tryNextRpc();
+      
+      // Return cached value if available during errors
+      if (cached) {
+        return cached.balance;
+      }
+      
+      return "0";
+    }
   }
 
   switchNetwork(networkKey: string): void {
@@ -112,15 +185,7 @@ export class Web3Service {
     return false;
   }
 
-  async getBalance(address: string): Promise<string> {
-    try {
-      const balance = await this.provider.getBalance(address);
-      return ethers.formatEther(balance);
-    } catch (error) {
-      console.error("Error getting balance:", error);
-      return "0";
-    }
-  }
+
 
   async getTransactionReceipt(hash: string) {
     try {

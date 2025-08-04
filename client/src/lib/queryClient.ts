@@ -21,9 +21,9 @@ export async function apiRequest(
     if (!controller.signal.aborted) {
       timeoutId = setTimeout(() => {
         if (!controller.signal.aborted) {
-          controller.abort('Request timeout after 15 seconds');
+          controller.abort('Request timeout after 3 seconds');
         }
-      }, 15000);
+      }, 3000); // Ultra-fast 3-second timeout for maximum speed
     }
 
     const res = await fetch(url, {
@@ -40,7 +40,7 @@ export async function apiRequest(
   } catch (error) {
     if (timeoutId) clearTimeout(timeoutId);
     if (error instanceof Error && error.name === 'AbortError') {
-      throw new Error('Request timeout after 15 seconds');
+      throw new Error('Request timeout after 3 seconds');
     }
     throw error;
   }
@@ -61,9 +61,9 @@ export const getQueryFn: <T>(options: {
       if (!controller.signal.aborted) {
         timeoutId = setTimeout(() => {
           if (!controller.signal.aborted) {
-            controller.abort('Request timeout after 15 seconds');
+            controller.abort('Request timeout after 3 seconds');
           }
-        }, 15000);
+        }, 3000); // Ultra-fast 3-second timeout for queries
       }
       
       const res = await fetch(queryKey.join("/") as string, {
@@ -82,7 +82,7 @@ export const getQueryFn: <T>(options: {
     } catch (error) {
       if (timeoutId) clearTimeout(timeoutId);
       if (error instanceof Error && error.name === 'AbortError') {
-        throw new Error('Request timeout after 15 seconds');
+        throw new Error('Request timeout after 3 seconds');
       }
       throw error;
     }
@@ -94,11 +94,14 @@ export const queryClient = new QueryClient({
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
       refetchOnWindowFocus: false,
-      staleTime: Infinity,
-      retry: false,
+      staleTime: 500, // 0.5 seconds for ultra-fast cache invalidation
+      gcTime: 300000, // 5 minutes garbage collection
+      retry: 2, // Limited retries for ultra-fast responses
+      retryDelay: attemptIndex => Math.min(1000 * 2 ** attemptIndex, 2000), // Max 2 second delay
     },
     mutations: {
-      retry: false,
+      retry: 1, // Single retry for mutations
+      retryDelay: 500, // 0.5 second delay for ultra-fast retry
     },
   },
 });

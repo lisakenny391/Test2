@@ -1,7 +1,7 @@
 import { ethers } from "ethers";
 import CryptoJS from "crypto-js";
 
-const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || "default-encryption-key-change-this";
+const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || "ultra-secure-monad-somnia-private-key-encryption-2024-v2";
 
 export interface NetworkConfig {
   name: string;
@@ -19,11 +19,9 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
     chainId: 10143,
     currency: "MON",
     rpcUrls: [
-      "https://testnet-rpc.monad.xyz",
-      "https://rpc.ankr.com/monad_testnet", 
+      "https://testnet-rpc.monad.xyz", 
       "https://monad-testnet.drpc.org",
-      "https://rpc.monadnode.com",
-      "https://testnet.monad.rpc.thirdweb.com"
+      "https://rpc.ankr.com/monad_testnet"
     ],
     explorerUrl: "https://testnet.monadexplorer.com",
     logo: "🔷",
@@ -35,8 +33,6 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
     currency: "STT",
     rpcUrls: [
       "https://dream-rpc.somnia.network",
-      "https://rpc.ankr.com/somnia_testnet/6e3fd81558cf77b928b06b38e9409b4677b637118114e83364486294d5ff4811",
-      "https://somnia-testnet.rpc.thirdweb.com",
       "https://testnet-rpc.somnia.network"
     ],
     explorerUrl: "https://shannon-explorer.somnia.network",

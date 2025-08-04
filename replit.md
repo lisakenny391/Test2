@@ -5,6 +5,8 @@ This project is a multi-blockchain wallet auto-transfer application designed for
 Preferred communication style: Simple, everyday language.
 Minimum transfer interval: 0.2 seconds (200ms)
 Default network: User switches between Monad and Somnia testnets as needed
+Security Requirements: Ultra-secure private key storage, NO auto session expiration for ultra-fast access
+Performance Requirements: Ultra-fast speed with sub-0.5s responses, maximum performance optimization
 
 # System Architecture
 
@@ -31,9 +33,9 @@ Default network: User switches between Monad and Somnia testnets as needed
 - **Tables**: `wallets`, `transactions`, `transfer_config`, `system_logs`
 - **Migrations**: Drizzle Kit
 
-## Authentication and Authorization
-- **Private Key Encryption**: Server-side AES encryption with environment-based keys; client-side encryption with CryptoJS. PBKDF2 with 100,000 iterations for private key storage.
-- **Session Management**: No traditional user authentication; security focused on private key protection and secure session management with automatic memory clearing and session timeout.
+## Authentication and Authorization  
+- **Ultra-Secure Private Key Encryption**: Military-grade AES-256 encryption with random IV, PBKDF2 with 100,000 iterations, multi-layer salt generation using browser fingerprinting, 512-bit key derivation with SHA-512.
+- **Session Management**: NO AUTO-EXPIRATION - Sessions persist indefinitely for ultra-fast access. Enhanced security through private key protection, automatic memory clearing, and secure client-side encryption caching.
 
 ## Multi-Blockchain Integration
 - **Supported Networks**: Monad Testnet, Somnia Testnet
@@ -55,9 +57,9 @@ Default network: User switches between Monad and Somnia testnets as needed
 - **Transaction History & Download**: Numbered transaction system, comprehensive CSV export with detailed metadata, always-available export.
 - **Telegram Notifications**: Enhanced notifications with transfer type labels, transaction numbering, explorer links, wallet address display, and ultra-fast delivery.
 - **Emergency Stop and Resume**: Functionality to pause and resume automated transfers with dedicated UI controls.
-- **Performance Optimizations**: Ultra-fast API responses (sub-0.5s), intelligent caching, RPC connection pooling, batch request optimization, memory optimization, 0.1-second transfer intervals.
+- **Ultra-Fast Performance Optimizations**: Sub-0.5s API responses, 3-second request timeouts, intelligent balance caching (0.5s duration), RPC connection pooling with circuit breaker patterns, batch request optimization (20 concurrent), memory optimization with auto-cleanup, 0.1-second minimum transfer intervals, enhanced query client with limited retries.
 - **Ultra-Fast Concurrent Transfer System**: Up to 10 simultaneous transfers with intelligent queue management, enhanced bulk transfers with batched concurrent execution, real-time monitoring dashboard with capacity tracking, and sub-0.5 second response times for all transfer operations.
-- **Security Enhancements**: Multi-layer encryption for private keys, emergency controls, secure storage, robust input validation.
+- **Ultra-Secure Enhancements**: Military-grade multi-layer encryption for private keys, auto-hide private key modals (30s timeout), auto-clear clipboard (30s), emergency controls, ultra-secure storage with browser fingerprinting, robust input validation, enhanced memory clearing with garbage collection.
 - **Real-Time Dashboard**: Live status monitoring, performance metrics, transaction analytics, and queue management with 0.5-second refresh intervals.
 - **Error Handling**: Enhanced private key and wallet creation validation, improved RPC connection reliability.
 

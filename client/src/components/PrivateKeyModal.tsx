@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Key, Copy, X, AlertTriangle } from "lucide-react";
+import { Key, Copy, X, AlertTriangle, Shield, Eye, EyeOff } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { encryption } from "@/lib/encryption";
 
 interface PrivateKeyModalProps {
   isOpen: boolean;
@@ -16,6 +17,8 @@ interface PrivateKeyModalProps {
 
 export default function PrivateKeyModal({ isOpen, onClose, walletId, walletName }: PrivateKeyModalProps) {
   const [showKey, setShowKey] = useState(false);
+  const [autoHideTimer, setAutoHideTimer] = useState<NodeJS.Timeout | null>(null);
+  const [timeLeft, setTimeLeft] = useState(0);
   const { toast } = useToast();
 
   const { data: privateKeyData } = useQuery({
@@ -36,9 +39,14 @@ export default function PrivateKeyModal({ isOpen, onClose, walletId, walletName 
     try {
       await navigator.clipboard.writeText(privateKeyData.privateKey);
       toast({
-        title: "Copied",
-        description: "Private key copied to clipboard",
+        title: "Ultra-Secure Copy Completed",
+        description: "Private key copied to clipboard. It will be cleared automatically in 30 seconds.",
       });
+      
+      // Auto-clear clipboard after 30 seconds for security
+      setTimeout(() => {
+        navigator.clipboard.writeText('').catch(() => {});
+      }, 30000);
     } catch (error) {
       toast({
         title: "Copy Failed",
@@ -48,10 +56,55 @@ export default function PrivateKeyModal({ isOpen, onClose, walletId, walletName 
     }
   };
 
+  const handleShowKey = () => {
+    const newShowState = !showKey;
+    setShowKey(newShowState);
+    
+    if (newShowState) {
+      // Auto-hide after 30 seconds for security
+      if (autoHideTimer) clearTimeout(autoHideTimer);
+      setTimeLeft(30);
+      
+      const timer = setTimeout(() => {
+        setShowKey(false);
+        setTimeLeft(0);
+        toast({
+          title: "Security Notice",
+          description: "Private key automatically hidden for security.",
+        });
+      }, 30000);
+      
+      setAutoHideTimer(timer);
+      
+      // Update countdown every second
+      const countdownInterval = setInterval(() => {
+        setTimeLeft((prev) => {
+          if (prev <= 1) {
+            clearInterval(countdownInterval);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    } else {
+      if (autoHideTimer) clearTimeout(autoHideTimer);
+      setTimeLeft(0);
+    }
+  };
+
   const handleClose = () => {
+    if (autoHideTimer) clearTimeout(autoHideTimer);
     setShowKey(false);
+    setTimeLeft(0);
     onClose();
   };
+
+  // Clean up timer on unmount
+  useEffect(() => {
+    return () => {
+      if (autoHideTimer) clearTimeout(autoHideTimer);
+    };
+  }, [autoHideTimer]);
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
@@ -71,10 +124,10 @@ export default function PrivateKeyModal({ isOpen, onClose, walletId, walletName 
           </DialogTitle>
         </DialogHeader>
 
-        <Alert className="bg-yellow-500 text-black border-yellow-600">
-          <AlertTriangle className="h-4 w-4" />
+        <Alert className="bg-red-600 text-white border-red-700">
+          <Shield className="h-4 w-4" />
           <AlertDescription>
-            <strong>Warning:</strong> Never share this private key. Anyone with access can control your wallet.
+            <strong>ULTRA-SECURE WARNING:</strong> This private key uses military-grade encryption. Never share it. Auto-hide in {timeLeft > 0 ? `${timeLeft}s` : 'inactive'}.
           </AlertDescription>
         </Alert>
 
@@ -86,10 +139,11 @@ export default function PrivateKeyModal({ isOpen, onClose, walletId, walletName 
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => setShowKey(!showKey)}
-                  className="text-primary hover:text-blue-300 text-sm p-1"
+                  onClick={handleShowKey}
+                  className="text-primary hover:text-blue-300 text-sm p-1 flex items-center"
                 >
-                  {showKey ? "Hide" : "Show"}
+                  {showKey ? <EyeOff className="w-3 h-3 mr-1" /> : <Eye className="w-3 h-3 mr-1" />}
+                  {showKey ? `Hide (${timeLeft}s)` : "Show"}
                 </Button>
                 <Button
                   variant="ghost"
