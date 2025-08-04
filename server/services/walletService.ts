@@ -357,6 +357,22 @@ export class WalletService {
     throw lastError;
   }
 
+  // Enhanced transaction receipt verification
+  async getTransactionReceipt(hash: string): Promise<any> {
+    try {
+      const receipt = await Promise.race([
+        this.provider.getTransactionReceipt(hash),
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Receipt fetch timeout')), 5000)
+        )
+      ]);
+      return receipt;
+    } catch (error) {
+      console.warn("Failed to get transaction receipt:", error);
+      return null;
+    }
+  }
+
   async sendTransaction(
     fromPrivateKey: string,
     toAddress: string,
@@ -365,16 +381,37 @@ export class WalletService {
     let wallet: ethers.Wallet;
     
     try {
+      // Enhanced parameter validation
+      if (!fromPrivateKey || !toAddress || !amount) {
+        return {
+          success: false,
+          error: "Missing required parameters for transaction",
+          transactionType: "validation_failed"
+        };
+      }
+
+      const amountNum = parseFloat(amount);
+      if (isNaN(amountNum) || amountNum <= 0) {
+        return {
+          success: false,
+          error: "Invalid amount: must be a positive number",
+          transactionType: "validation_failed"
+        };
+      }
+
       wallet = new ethers.Wallet(fromPrivateKey, this.provider);
       const amountWei = ethers.parseEther(amount);
 
-      // Check balance first with retry mechanism
+      // Enhanced balance validation with gas estimation
       const balance = await this.provider.getBalance(wallet.address);
-      if (balance < amountWei) {
+      const gasEstimate = BigInt(21000) * BigInt(20_000_000_000); // 20 gwei gas price
+      const totalCost = amountWei + gasEstimate;
+      
+      if (balance < totalCost) {
         return {
           success: false,
-          error: "Insufficient balance",
-          transactionType: "failed"
+          error: `Insufficient balance. Required: ${ethers.formatEther(totalCost)}, Available: ${ethers.formatEther(balance)}`,
+          transactionType: "insufficient_balance"
         };
       }
 
@@ -430,11 +467,9 @@ export class WalletService {
       } else if (error.code === 'NONCE_EXPIRED' || error.message?.includes('nonce')) {
         // Retry with fresh nonce - ensure wallet is properly initialized
         try {
-          if (!wallet) {
-            wallet = new ethers.Wallet(fromPrivateKey, this.provider);
-          }
-          const freshNonce = await this.provider.getTransactionCount(wallet.address, 'latest');
-          const retryTx = await wallet.sendTransaction({
+          const retryWallet = new ethers.Wallet(fromPrivateKey, this.provider);
+          const freshNonce = await this.provider.getTransactionCount(retryWallet.address, 'latest');
+          const retryTx = await retryWallet.sendTransaction({
             to: toAddress,
             value: ethers.parseEther(amount),
             gasLimit: 21000,

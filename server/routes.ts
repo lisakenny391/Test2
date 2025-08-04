@@ -133,8 +133,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         metadata: { walletAAddress: walletA.address, walletBAddress: walletB.address, network },
       });
 
-      // Notify admin about wallet generation
-      await globalTelegramService.notifyWalletGenerated(user.username, 2, network);
+      // Notify about wallet generation
+      const { telegramService } = await import('./services/telegramService');
+      await telegramService.notifyWalletGenerated(user.id, "Wallet A", walletA.address, network);
+      await telegramService.notifyWalletGenerated(user.id, "Wallet B", walletB.address, network);
 
       res.json({
         walletA: { ...walletA, privateKey: walletAData.privateKey },
@@ -422,31 +424,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const result = await transferService.executeTransfer(fromWalletId, toAddress, amount, false);
       
       if (result.success) {
-        // Notify admin of manual transaction
-        await globalTelegramService.notifyTransaction(
-          user.username,
-          fromWallet.name,
-          toWallet?.name || `External (${toAddress.slice(0, 8)}...)`,
-          amount,
-          fromWallet.network,
-          "success",
-          result.transactionId,
-          false
-        );
+        // Validate transaction before showing success
+        if (result.transactionId) {
+          const transaction = await storage.getTransaction(result.transactionId);
+          if (transaction) {
+            const { telegramService } = await import('./services/telegramService');
+            await telegramService.notifyTransaction(user.id, transaction);
+          }
+        }
         
         res.json({ success: true, transactionId: result.transactionId });
       } else {
-        // Notify admin of failed transaction
-        await globalTelegramService.notifyTransaction(
-          user.username,
-          fromWallet.name,
-          toWallet?.name || `External (${toAddress.slice(0, 8)}...)`,
-          amount,
-          fromWallet.network,
-          "failed",
-          undefined,
-          false
-        );
+        // Log failed transaction
+        await storage.createSystemLog({
+          userId: user.id,
+          level: "error",
+          message: `Manual transaction failed: ${result.error}`,
+          metadata: { fromWallet: fromWallet.name, toAddress, amount }
+        });
         
         res.status(400).json({ success: false, error: result.error });
       }
@@ -671,22 +666,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         res.json(created);
       }
 
-      // Notify admin about configuration change
-      await globalTelegramService.notifyTransferConfigChange(
-        user.username, 
-        intervalSeconds, 
-        transferAmount, 
+      // Notify about configuration change
+      const { telegramService } = await import('./services/telegramService');
+      await telegramService.notifyTransferConfigChange(user.id, {
+        transferAmount,
+        intervalSeconds,
+        network,
         isAutoTransferEnabled
-      );
+      });
 
       if (isAutoTransferEnabled) {
         const success = await transferService.startAutoTransfer();
         if (success) {
-          await globalTelegramService.notifyAutoTransferStart(user.username);
+          const { telegramService } = await import('./services/telegramService');
+          await telegramService.notifyAutoTransferStart(user.id);
         }
       } else {
         await transferService.stopAutoTransfer();
-        await globalTelegramService.notifyAutoTransferStop(user.username, "Manual stop by user");
+        const { telegramService } = await import('./services/telegramService');
+        await telegramService.notifyAutoTransferStop(user.id, "Manual stop by user");
       }
     } catch (error: any) {
       res.status(500).json({ message: error.message });
@@ -751,7 +749,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       await transferService.emergencyStopTransfers();
-      await globalTelegramService.notifyEmergencyStop(user.username);
+      const { telegramService } = await import('./services/telegramService');
+      await telegramService.notifyEmergencyStop(user.id, "Emergency stop activated");
       res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
@@ -779,7 +778,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (config && config.isAutoTransferEnabled) {
         const success = await transferService.startAutoTransfer();
         if (success) {
-          await globalTelegramService.notifyAutoTransferStart(user.username);
+          const { telegramService } = await import('./services/telegramService');
+          await telegramService.notifyAutoTransferStart(user.id);
         }
       }
       
@@ -825,7 +825,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         user = await storage.createUser({ username: "default_user" });
       }
       
-      await globalTelegramService.notifyNetworkSwitch(user.username, oldNetwork, network);
+      const { telegramService } = await import('./services/telegramService');
+      await telegramService.notifyNetworkSwitch(user.id, oldNetwork, network);
       
       await storage.createSystemLog({
         userId: user.id,
@@ -941,7 +942,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid external wallet address" });
       }
 
-      // Execute single transfer
+      // Enhanced validation before executing transfer
+      const { bulkTransferValidator } = await import('./services/bulkTransferValidator');
+      const validation = await bulkTransferValidator.validateSingleTransfer(
+        fromWalletId,
+        toAddress,
+        amount.toString()
+      );
+
+      if (!validation.isValid) {
+        return res.status(400).json({ 
+          success: false, 
+          error: validation.error,
+          estimatedCosts: validation.estimatedCosts
+        });
+      }
+
+      // Execute single transfer with enhanced validation
       const result = await transferService.executeTransfer(
         fromWalletId,
         toAddress,
@@ -949,23 +966,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         false
       );
 
-      if (result.success) {
-        await globalTelegramService.notifyTransaction(
-          user.username,
-          fromWallet.name,
-          toAddress,
-          amount,
-          fromWallet.network,
-          "success",
-          result.transactionId,
-          false, // not automatic
-          fromWallet.address,
-          toAddress,
-          new Date(),
-          undefined, // transaction number will be auto-calculated
-          undefined, // wallet balances
-          undefined // remaining transactions
-        );
+      if (result.success && result.transactionId) {
+        // Wait for transaction confirmation before showing success
+        let attempts = 0;
+        let transaction = null;
+        
+        while (attempts < 10 && (!transaction || transaction.status !== "success")) {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          transaction = await storage.getTransaction(result.transactionId);
+          attempts++;
+        }
+        
+        if (transaction && transaction.status === "success") {
+          // Enhanced Telegram notification with proper validation
+          const { telegramService } = await import('./services/telegramService');
+          await telegramService.notifyTransaction(user.id, transaction);
+        } else {
+          return res.status(400).json({ 
+            success: false, 
+            error: "Transaction validation failed - transaction not confirmed" 
+          });
+        }
         
         res.json({ 
           success: true, 
@@ -1063,7 +1084,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Enhanced concurrent bulk transfer system
+      // Enhanced validation before starting bulk transfer
+      const { bulkTransferValidator } = await import('./services/bulkTransferValidator');
+      const validation = await bulkTransferValidator.validateBulkTransfer(
+        fromWalletId,
+        toAddress,
+        amountPerTransaction.toString(),
+        parseInt(numberOfTransactions)
+      );
+
+      if (!validation.isValid) {
+        return res.status(400).json({ 
+          success: false, 
+          error: validation.error,
+          estimatedCosts: validation.estimatedCosts
+        });
+      }
+
+      // Enhanced concurrent bulk transfer system with comprehensive validation
       const batchId = `bulk_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
       let successCount = 0;
       const transferPromises: Promise<any>[] = [];
@@ -1098,30 +1136,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 false
               );
 
-              if (result.success) {
-                successCount++;
-                console.log(`Bulk transfer ${txIndex + 1}/${numberOfTransactions} completed: ${result.transactionId}`);
+              if (result.success && result.transactionId) {
+                // Enhanced validation - wait for transaction confirmation
+                let attempts = 0;
+                let transaction = null;
                 
-                // Instant Telegram notification for each successful transfer
-                await globalTelegramService.notifyTransaction(
-                  user.username,
-                  fromWallet.name,
-                  toAddress,
-                  amountPerTransaction,
-                  fromWallet.network,
-                  "success",
-                  result.transactionId,
-                  false, // not automatic
-                  fromWallet.address,
-                  toAddress,
-                  new Date(),
-                  txIndex + 1 // transaction number
-                );
+                while (attempts < 5 && (!transaction || transaction.status !== "success")) {
+                  await new Promise(resolve => setTimeout(resolve, 1000));
+                  transaction = await storage.getTransaction(result.transactionId);
+                  attempts++;
+                }
                 
-                return { success: true, txIndex: txIndex + 1, transactionId: result.transactionId };
+                if (transaction && transaction.status === "success") {
+                  successCount++;
+                  console.log(`Bulk transfer ${txIndex + 1}/${numberOfTransactions} validated and completed: ${result.transactionId}`);
+                  
+                  // Validated notification
+                  const { telegramService } = await import('./services/telegramService');
+                  await telegramService.notifyTransaction(user.id, transaction, txIndex + 1);
+                  
+                  return { success: true, txIndex: txIndex + 1, transactionId: result.transactionId, validated: true };
+                } else {
+                  console.error(`Bulk transfer ${txIndex + 1}/${numberOfTransactions} failed validation`);
+                  return { success: false, txIndex: txIndex + 1, error: "Transaction validation failed" };
+                }
               } else {
-                console.error(`Bulk transfer ${txIndex + 1}/${numberOfTransactions} failed: ${result.error}`);
-                return { success: false, txIndex: txIndex + 1, error: result.error };
+                console.error(`Bulk transfer ${txIndex + 1}/${numberOfTransactions} failed: ${result.error || 'No transaction ID'}`);
+                return { success: false, txIndex: txIndex + 1, error: result.error || 'Transaction execution failed' };
               }
             } catch (error: any) {
               console.error(`Bulk transfer ${txIndex + 1} error:`, error);
@@ -1134,9 +1175,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }, batchDelay);
       }
 
-      // Notify about bulk transfer start
+      // Notify bulk transfer start
       try {
-        await globalTelegramService.notifyAutoTransferStart(user.username);
+        const { telegramService } = await import('./services/telegramService');
+        await telegramService.notifyAutoTransferStart(user.id);
       } catch (error) {
         console.error("Failed to send telegram notification:", error);
       }

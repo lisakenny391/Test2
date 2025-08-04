@@ -319,14 +319,31 @@ export class TransferService {
       const toWallet = await storage.getWalletByAddress(toAddress);
       const direction = fromWallet.name === "Wallet A" ? "A_TO_B" : "B_TO_A";
 
-      // Create pending transaction record
+      // Enhanced validation before creating transaction
+      const balance = await walletService.getBalance(fromWallet.address);
+      const balanceNum = parseFloat(balance);
+      const amountNum = parseFloat(amount);
+      const gasEstimate = 0.001; // Estimated gas cost
+      const totalCost = amountNum + gasEstimate;
+      
+      if (balanceNum < totalCost) {
+        return { 
+          success: false, 
+          error: `Insufficient balance. Required: ${totalCost.toFixed(6)}, Available: ${balanceNum.toFixed(6)}` 
+        };
+      }
+
+      // Create pending transaction record with comprehensive validation
       const transaction = await storage.createTransaction({
         fromAddress: fromWallet.address,
         toAddress,
         amount,
+        network: fromWallet.network,
+        chainId: fromWallet.chainId,
         status: "pending",
         direction,
         isAutomatic,
+        transactionType: "internal",
         transactionHash: null,
         errorMessage: null,
         gasUsed: null,
@@ -337,9 +354,36 @@ export class TransferService {
       const result = await walletService.sendTransaction(privateKey, toAddress, amount);
 
       if (result.success) {
+        // Enhanced transaction validation before marking as success
+        if (!result.hash && !result.replacementHash) {
+          await storage.updateTransaction(transaction.id, {
+            status: "failed",
+            errorMessage: "Transaction completed but no hash returned",
+          });
+          return { success: false, error: "Transaction validation failed - no hash" };
+        }
+
         // Determine transaction type for enhanced labeling
         const transactionType = result.transactionType || "success";
         const finalHash = result.replacementHash || result.hash;
+        
+        // Enhanced blockchain confirmation with retry mechanism
+        try {
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          
+          // Verify transaction actually exists on blockchain
+          const txReceipt = await walletService.getTransactionReceipt(finalHash);
+          if (!txReceipt) {
+            await storage.updateTransaction(transaction.id, {
+              status: "failed",
+              errorMessage: "Transaction not found on blockchain after confirmation",
+            });
+            return { success: false, error: "Transaction confirmation failed" };
+          }
+        } catch (confirmError) {
+          console.warn("Transaction confirmation check failed:", confirmError);
+          // Continue anyway as the transaction might still be valid
+        }
         
         await storage.updateTransaction(transaction.id, {
           status: "success",
