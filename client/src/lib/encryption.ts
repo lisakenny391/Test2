@@ -63,36 +63,6 @@ export class EncryptionService {
     if (!localStorage.getItem("app_session_start")) {
       localStorage.setItem("app_session_start", Date.now().toString());
     }
-    
-    // Set up auto-logout after 30 minutes of inactivity
-    this.setupAutoLogout();
-  }
-
-  private setupAutoLogout(): void {
-    const THIRTY_MINUTES = 30 * 60 * 1000;
-    let lastActivity = Date.now();
-    
-    const updateActivity = () => {
-      lastActivity = Date.now();
-      localStorage.setItem("last_activity", lastActivity.toString());
-    };
-
-    // Track user activity
-    ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart'].forEach(event => {
-      document.addEventListener(event, updateActivity, true);
-    });
-
-    // Check for inactivity every minute
-    setInterval(() => {
-      const storedActivity = localStorage.getItem("last_activity");
-      const lastActivityTime = storedActivity ? parseInt(storedActivity) : lastActivity;
-      
-      if (Date.now() - lastActivityTime > THIRTY_MINUTES) {
-        this.clearSecureStorage();
-        alert("Session expired due to inactivity. Private keys have been cleared for security.");
-        window.location.reload();
-      }
-    }, 60000);
   }
 }
 

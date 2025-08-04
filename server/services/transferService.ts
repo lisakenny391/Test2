@@ -126,17 +126,15 @@ export class TransferService {
       const minBalance = 0.001; // Minimum balance required for gas
 
       if (balanceANum <= minBalance && balanceBNum <= minBalance) {
-        await this.logSystem("warning", "Both wallets have insufficient funds. Stopping automatic transfers.");
-        await this.stopAutoTransfer();
+        await this.logSystem("warning", "Both wallets have insufficient funds. Will auto-resume when balance is replenished.");
         
         // Get user info for notifications
         const user = await storage.getUser(config.userId!);
         if (user) {
-          await globalTelegramService.notifyAutoTransferStop(user.username, "Both wallets have insufficient funds");
           await globalTelegramService.notifyLowBalance(user.username, "Wallet A", balanceA, walletA.network);
           await globalTelegramService.notifyLowBalance(user.username, "Wallet B", balanceB, walletB.network);
         }
-        return;
+        return; // Don't stop auto transfer, just skip this iteration
       }
 
       let isAtoB = config.nextTransferDirection === "A_TO_B";
@@ -174,14 +172,13 @@ export class TransferService {
 
       // Final check - if switched direction also has insufficient funds
       if (fromBalance < transferAmountNum + minBalance) {
-        await this.logSystem("warning", "Both directions have insufficient funds. Stopping automatic transfers.");
-        await this.stopAutoTransfer();
+        await this.logSystem("warning", "Both directions have insufficient funds. Will auto-resume when balance is replenished.");
         
         const user = await storage.getUser(config.userId!);
         if (user) {
-          await globalTelegramService.notifyAutoTransferStop(user.username, "Insufficient funds in both wallets");
+          await globalTelegramService.notifyLowBalance(user.username, fromWallet.name, fromBalance.toString(), fromWallet.network);
         }
-        return;
+        return; // Don't stop auto transfer, just skip this iteration
       }
 
       await this.logSystem("info", `Starting automatic transfer: ${fromWallet.name} → ${toWallet.name} (${config.transferAmount})`);
@@ -205,11 +202,25 @@ export class TransferService {
           `✓ Auto transfer completed: ${fromWallet.name}→${toWallet.name} (${config.transferAmount})`
         );
 
-        // Notify admin of successful transaction with real blockchain hash
+        // Enhanced Telegram notification with transaction number, balance, and remaining calculations
         const user = await storage.getUser(config.userId!);
         if (user && result.transactionId) {
+          // Get transaction count for numbering
+          const allTransactions = await storage.getTransactions(config.userId!);
+          const transactionNumber = allTransactions.length;
+          
+          // Get current balances after transaction
+          const currentBalanceA = await walletService.getBalance(walletA.address);
+          const currentBalanceB = await walletService.getBalance(walletB.address);
+          
+          // Calculate remaining transactions based on smallest balance
+          const minBalance = Math.min(parseFloat(currentBalanceA), parseFloat(currentBalanceB));
+          const remainingTransactions = Math.floor((minBalance - 0.001) / transferAmountNum);
+          
           // Get the actual transaction from database to get blockchain hash
           const transaction = await storage.getTransaction(result.transactionId);
+          
+          // Use enhanced notification with all the smart features
           await globalTelegramService.notifyTransaction(
             user.username,
             fromWallet.name,
@@ -221,7 +232,10 @@ export class TransferService {
             true,
             fromWallet.address,
             toWallet.address,
-            transaction?.createdAt || undefined
+            transaction?.createdAt || undefined,
+            transactionNumber,
+            { walletA: currentBalanceA, walletB: currentBalanceB },
+            remainingTransactions
           );
         }
       } else {

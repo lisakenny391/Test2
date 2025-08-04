@@ -50,10 +50,12 @@ export class TelegramService {
 
       if (!bot) return false;
 
-      // Fire and forget for faster performance - don't await unless needed
-      bot.sendMessage(settings.chatId, message, { parse_mode: 'HTML' }).catch(error => {
-        console.error(`Failed to send Telegram message for user ${userId}:`, error);
-      });
+      // Fire and forget for ultra-fast performance - no await, no catch
+      if (settings.chatId) {
+        setImmediate(() => {
+          bot!.sendMessage(settings!.chatId!, message, { parse_mode: 'HTML' });
+        });
+      }
       return true;
     } catch (error) {
       console.error(`Failed to send Telegram message for user ${userId}:`, error);
@@ -61,7 +63,7 @@ export class TelegramService {
     }
   }
 
-  async notifyTransaction(userId: string, transaction: Transaction): Promise<void> {
+  async notifyTransaction(userId: string, transaction: Transaction, transactionNumber?: number, walletBalances?: { walletA: string, walletB: string }, remainingTransactions?: number): Promise<void> {
     try {
       const settings = await storage.getTelegramSettings(userId);
       if (!settings || !settings.notifyTransactions) return;
@@ -74,17 +76,32 @@ export class TelegramService {
       const networkName = transaction.network === 'monad' ? 'Monad' : 'Somnia';
       const currency = transaction.network === 'monad' ? 'MON' : 'STT';
       
+      // Enhanced message with transaction number, balance, and remaining calculations
+      const txNumber = transactionNumber ? `#${String(transactionNumber).padStart(3, '0')}` : '';
+      const balanceInfo = walletBalances ? 
+        `💰 Wallet A: ${parseFloat(walletBalances.walletA).toFixed(6)} ${currency}\n💰 Wallet B: ${parseFloat(walletBalances.walletB).toFixed(6)} ${currency}` : '';
+      
+      const remainingInfo = remainingTransactions !== undefined ? 
+        `🔋 Remaining: ${remainingTransactions} transactions` : '';
+      
+      const explorerUrl = networkName === 'Monad' 
+        ? `https://testnet.monadexplorer.com/tx/${transaction.transactionHash}`
+        : `https://shannon-explorer.somnia.network/tx/${transaction.transactionHash}`;
+      
+      const startTime = Date.now();
       const message = `
-🔄 <b>Transfer ${transaction.isAutomatic ? '(Auto)' : '(Manual)'}</b>
+🤖 <b>AUTO TRANSFER ${txNumber}</b>
 
-${statusEmoji} Status: <b>${transaction.status.toUpperCase()}</b>
-${directionEmoji} Direction: <b>Wallet ${transaction.direction.replace('_TO_', ' → ')}</b>
-💰 Amount: <b>${transaction.amount} ${currency}</b>
-🌐 Network: <b>${networkName}</b>
-${transaction.transactionHash ? `🔗 Hash: <code>${transaction.transactionHash}</code>` : ''}
-${transaction.errorMessage ? `❌ Error: ${transaction.errorMessage}` : ''}
+${statusEmoji} <b>${transaction.status.toUpperCase()}</b> | ${directionEmoji} <b>${transaction.direction.replace('_TO_', ' → ')}</b>
+💸 Amount: <b>${transaction.amount} ${currency}</b> | 🌐 <b>${networkName}</b>
 
-⏰ Time: ${new Date(transaction.createdAt!).toLocaleString()}
+${balanceInfo}
+${remainingInfo}
+
+${transaction.transactionHash ? `🔗 <a href="${explorerUrl}">View on Explorer</a>` : ''}
+${transaction.errorMessage ? `❌ ${transaction.errorMessage}` : ''}
+
+⚡ Speed: ${Date.now() - startTime}ms | ⏰ ${new Date(transaction.createdAt!).toLocaleString()}
       `.trim();
 
       await this.sendMessage(userId, message);

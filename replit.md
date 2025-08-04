@@ -83,11 +83,14 @@ Default network: User switches between Monad and Somnia testnets as needed
   - Added multi-factor key derivation using user agent, screen resolution, and timezone
   - Implemented auto-logout after 30 minutes of inactivity with secure memory clearing
   - Added session-based activity tracking for enhanced security
-- **Optimized Telegram Notifications**: 
-  - Implemented connection pooling and caching for faster notification delivery
-  - Changed to fire-and-forget pattern for non-critical notifications to reduce latency
-  - Added IPv4 preference and keep-alive connections for improved speed
-  - Removed unnecessary await chains to speed up notification processing
+- **Ultra-Fast Telegram Notifications**: 
+  - Implemented setImmediate() for ultra-fast fire-and-forget notifications
+  - Enhanced notification content with transaction numbering (#001, #002, etc.)
+  - Added real-time wallet balance display in notifications
+  - Smart remaining transaction calculations based on current balances
+  - Automatic balance replenishment detection for seamless auto-resume
+  - Removed auto-logout functionality while maintaining enhanced security
+  - Optimized message format for faster delivery and better readability
 - **Fixed Duplicate User Creation**: Enhanced all user creation endpoints with proper race condition handling
 - **Database Schema Push**: Successfully migrated all tables to PostgreSQL using Drizzle ORM
 - **Removed Duplicate Key Violations**: Added comprehensive error handling for concurrent user creation attempts

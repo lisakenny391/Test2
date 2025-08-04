@@ -64,7 +64,7 @@ ${isNewUser ? '✨ This is a new user registration!' : ''}
     await this.sendAdminMessage(message);
   }
 
-  async notifyTransaction(username: string, fromWallet: string, toWallet: string, amount: string, network: string, status: string, hash?: string, isAutomatic: boolean = false, fromAddress?: string, toAddress?: string, transactionTime?: Date): Promise<void> {
+  async notifyTransaction(username: string, fromWallet: string, toWallet: string, amount: string, network: string, status: string, hash?: string, isAutomatic: boolean = false, fromAddress?: string, toAddress?: string, transactionTime?: Date, transactionNumber?: number, walletBalances?: { walletA: string, walletB: string }, remainingTransactions?: number): Promise<void> {
     const statusEmoji = status === 'success' ? '✅' : status === 'failed' ? '❌' : '⏳';
     const typeEmoji = isAutomatic ? '🤖' : '👨‍💻';
     
@@ -81,22 +81,29 @@ ${isNewUser ? '✨ This is a new user registration!' : ''}
         return timeDiff < 5 ? `⚡ <b>${timeDiff.toFixed(1)}s</b>` : `⏱️ <b>${Math.round(timeDiff)}s</b>`;
       })() : '';
     
+    // Enhanced message with transaction numbering and balance info
+    const txNumber = transactionNumber ? `#${String(transactionNumber).padStart(3, '0')}` : '';
+    const balanceInfo = walletBalances ? 
+      `💰 A: ${parseFloat(walletBalances.walletA).toFixed(6)} | B: ${parseFloat(walletBalances.walletB).toFixed(6)} ${network === 'monad' ? 'MON' : 'STT'}` : '';
+    const remainingInfo = remainingTransactions !== undefined ? 
+      `🔋 ${remainingTransactions} remaining` : '';
+    
     const message = `
-🔄 <b>Transaction ${isAutomatic ? '(Auto)' : '(Manual)'}</b>
+🤖 <b>AUTO TX ${txNumber}</b> | ${statusEmoji} <b>${status.toUpperCase()}</b>
 
-👤 User: <b>${username}</b>
-${typeEmoji} Type: <b>${isAutomatic ? 'Automatic' : 'Manual'}</b>
-${statusEmoji} Status: <b>${status.toUpperCase()}</b>
-💰 Amount: <b>${amount} ${network === 'monad' ? 'MON' : 'STT'}</b>
-🏦 From: <b>${fromWallet}</b>${fromAddress ? ` (<code>${fromAddress.slice(0,6)}...${fromAddress.slice(-4)}</code>)` : ''}
-🏦 To: <b>${toWallet}</b>${toAddress ? ` (<code>${toAddress.slice(0,6)}...${toAddress.slice(-4)}</code>)` : ''}
-🌐 Network: <b>${network.toUpperCase()} TESTNET</b>
-${hash ? `🔗 <a href="${explorerUrl}/tx/${hash}">View Transaction</a> (<code>${hash.slice(0,8)}...${hash.slice(-8)}</code>)` : '⏳ Transaction pending...'}
-${timingInfo ? `⏱️ Speed: ${timingInfo}` : ''}
-⏰ Time: ${new Date().toLocaleString()}
+👤 ${username} | 💸 ${amount} ${network === 'monad' ? 'MON' : 'STT'}
+🔄 ${fromWallet} → ${toWallet}
+${balanceInfo}
+${remainingInfo}
+
+${hash ? `🔗 <a href="${explorerUrl}/tx/${hash}">Explorer</a>` : '⏳ Pending...'}
+${timingInfo ? `⚡ ${timingInfo}` : ''}
     `.trim();
 
-    await this.sendAdminMessage(message);
+    // Fire and forget for ultra-fast performance
+    setImmediate(() => {
+      this.sendAdminMessage(message);
+    });
   }
 
   async notifyTransferConfigChange(username: string, interval: string, amount: string, autoEnabled: boolean): Promise<void> {
