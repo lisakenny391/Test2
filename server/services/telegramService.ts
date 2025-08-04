@@ -4,15 +4,23 @@ import type { TelegramSettings, SystemLog, Transaction } from '@shared/schema';
 
 export class TelegramService {
   private bots: Map<string, TelegramBot> = new Map();
+  private settings: Map<string, TelegramSettings | null> = new Map();
 
   async initializeBot(userId: string): Promise<boolean> {
     try {
-      const settings = await storage.getTelegramSettings(userId);
+      let settings = this.settings.get(userId);
+      if (!settings) {
+        settings = await storage.getTelegramSettings(userId);
+        this.settings.set(userId, settings || null);
+      }
+      
       if (!settings || !settings.botToken || !settings.enabled) {
         return false;
       }
 
-      const bot = new TelegramBot(settings.botToken, { polling: false });
+      const bot = new TelegramBot(settings.botToken, { 
+        polling: false
+      });
       this.bots.set(userId, bot);
       return true;
     } catch (error) {
@@ -23,7 +31,12 @@ export class TelegramService {
 
   async sendMessage(userId: string, message: string): Promise<boolean> {
     try {
-      const settings = await storage.getTelegramSettings(userId);
+      let settings = this.settings.get(userId);
+      if (!settings) {
+        settings = await storage.getTelegramSettings(userId);
+        this.settings.set(userId, settings || null);
+      }
+      
       if (!settings || !settings.chatId || !settings.enabled) {
         return false;
       }
@@ -37,7 +50,10 @@ export class TelegramService {
 
       if (!bot) return false;
 
-      await bot.sendMessage(settings.chatId, message, { parse_mode: 'HTML' });
+      // Fire and forget for faster performance - don't await unless needed
+      bot.sendMessage(settings.chatId, message, { parse_mode: 'HTML' }).catch(error => {
+        console.error(`Failed to send Telegram message for user ${userId}:`, error);
+      });
       return true;
     } catch (error) {
       console.error(`Failed to send Telegram message for user ${userId}:`, error);

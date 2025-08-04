@@ -73,6 +73,21 @@ Default network: User switches between Monad and Somnia testnets as needed
 
 ## Database and Infrastructure Fixes
 - **Fixed DATABASE_URL Issue**: Resolved PostgreSQL connection issue by properly creating database instance
+
+## Enhanced Transaction UI & Security (August 4, 2025) 
+- **Animated Transaction Status Indicators**: Added animated status indicators with pulse effects for pending transactions, bounce animations for successful transactions, and shake animations for failed transactions
+- **Transaction Numbering**: Implemented sequential transaction numbering with padded 3-digit display (#001, #002, etc.)
+- **Improved Animation System**: Added custom shake animation to Tailwind config and enhanced hover effects on transaction cards
+- **Enhanced Private Key Security**: 
+  - Upgraded encryption to use PBKDF2 with 10,000 iterations instead of simple SHA256
+  - Added multi-factor key derivation using user agent, screen resolution, and timezone
+  - Implemented auto-logout after 30 minutes of inactivity with secure memory clearing
+  - Added session-based activity tracking for enhanced security
+- **Optimized Telegram Notifications**: 
+  - Implemented connection pooling and caching for faster notification delivery
+  - Changed to fire-and-forget pattern for non-critical notifications to reduce latency
+  - Added IPv4 preference and keep-alive connections for improved speed
+  - Removed unnecessary await chains to speed up notification processing
 - **Fixed Duplicate User Creation**: Enhanced all user creation endpoints with proper race condition handling
 - **Database Schema Push**: Successfully migrated all tables to PostgreSQL using Drizzle ORM
 - **Removed Duplicate Key Violations**: Added comprehensive error handling for concurrent user creation attempts

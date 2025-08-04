@@ -5,6 +5,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { History, Download, ExternalLink } from "lucide-react";
 import { web3Service } from "@/lib/web3";
 import { useToast } from "@/hooks/use-toast";
+import TransactionStatusIndicator from "./TransactionStatusIndicator";
 // Removed username authentication
 import { apiRequest } from "@/lib/queryClient";
 
@@ -68,14 +69,7 @@ export default function TransactionHistory() {
     });
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "success": return "bg-green-500";
-      case "failed": return "bg-red-500";
-      case "pending": return "bg-yellow-500";
-      default: return "bg-gray-500";
-    }
-  };
+
 
   return (
     <Card className="bg-gray-800 border-gray-700">
@@ -100,17 +94,18 @@ export default function TransactionHistory() {
         <ScrollArea className="max-h-80">
           {transactions && transactions.length > 0 ? (
             <div className="space-y-3">
-              {transactions.map((tx: any) => (
-                <div key={tx.id} className="bg-gray-700 rounded-lg p-3">
+              {transactions.map((tx: any, index: number) => (
+                <div key={tx.id} className="bg-gray-700 rounded-lg p-3 transition-all duration-300 hover:bg-gray-600 hover:scale-[1.01]">
                   <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center space-x-2">
-                      <div className={`w-2 h-2 rounded-full ${getStatusColor(tx.status)}`}></div>
+                    <div className="flex items-center space-x-3">
+                      <TransactionStatusIndicator 
+                        status={tx.status as "pending" | "success" | "failed"}
+                        isAutomatic={tx.isAutomatic}
+                        transactionNumber={transactions.length - index}
+                      />
                       <span className="text-sm font-medium">
                         {tx.direction === "A_TO_B" ? "A → B" : "B → A"}
                       </span>
-                      {tx.isAutomatic && (
-                        <span className="text-xs bg-purple-600 text-white px-1 rounded">AUTO</span>
-                      )}
                     </div>
                     <span className="text-xs text-gray-400">
                       {formatTimestamp(tx.createdAt)}

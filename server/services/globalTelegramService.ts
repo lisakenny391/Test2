@@ -25,7 +25,10 @@ export class GlobalTelegramService {
     }
 
     try {
-      await this.bot.sendMessage(this.adminChatId, message, { parse_mode: 'HTML' });
+      // Fire and forget for faster performance
+      this.bot.sendMessage(this.adminChatId, message, { parse_mode: 'HTML' }).catch(error => {
+        console.error('Failed to send admin message:', error);
+      });
       return true;
     } catch (error) {
       console.error('Failed to send admin message:', error);
