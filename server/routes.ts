@@ -176,9 +176,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.deleteWallet(wallet.id);
       }
 
-      // Create encrypted private keys  
-      const encryptedKeyA = CryptoJS.AES.encrypt(privateKeyA, 'ultra-secure-key').toString();
-      const encryptedKeyB = CryptoJS.AES.encrypt(privateKeyB, 'ultra-secure-key').toString();
+      // Create encrypted private keys using WalletService
+      const encryptedKeyA = walletService.encryptPrivateKey(privateKeyA);
+      const encryptedKeyB = walletService.encryptPrivateKey(privateKeyB);
 
       // Create new wallets
       const walletDataA = {

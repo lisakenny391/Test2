@@ -144,15 +144,12 @@ export class EncryptionService {
   // Ultra-fast private key storage with maximum security
   storePrivateKeySecurely(walletId: string, privateKey: string): void {
     const key = `secure_pk_${walletId}`;
-    const ultraSecureData = this.encryptData(privateKey);
-    this.storeSecurely(key, ultraSecureData);
+    this.storeSecurely(key, privateKey);
   }
 
   retrievePrivateKeySecurely(walletId: string): string {
     const key = `secure_pk_${walletId}`;
-    const encryptedData = this.retrieveSecurely(key);
-    if (!encryptedData) return "";
-    return this.decryptData(encryptedData);
+    return this.retrieveSecurely(key);
   }
 }
 

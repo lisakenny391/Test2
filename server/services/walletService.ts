@@ -226,7 +226,7 @@ export class WalletService {
     try {
       const combined = CryptoJS.enc.Base64.parse(encryptedPrivateKey);
       
-      // Extract salt (first 32 bytes) and ciphertext
+      // Extract salt (first 32 bytes) and ciphertext  
       const salt = CryptoJS.lib.WordArray.create(combined.words.slice(0, 8));
       const ciphertext = CryptoJS.lib.WordArray.create(combined.words.slice(8));
       
@@ -236,12 +236,19 @@ export class WalletService {
         iterations: 100000
       });
       
-      const decrypted = CryptoJS.AES.decrypt(
-        { ciphertext: ciphertext } as any,
-        key
-      );
+      // Create proper cipher params for decryption
+      const cipherParams = CryptoJS.lib.CipherParams.create({
+        ciphertext: ciphertext
+      });
       
-      return decrypted.toString(CryptoJS.enc.Utf8);
+      const decrypted = CryptoJS.AES.decrypt(cipherParams, key);
+      const result = decrypted.toString(CryptoJS.enc.Utf8);
+      
+      if (!result) {
+        throw new Error("Decryption returned empty result");
+      }
+      
+      return result;
     } catch (error) {
       console.error("Failed to decrypt private key:", error);
       throw new Error("Private key decryption failed");
