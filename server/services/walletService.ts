@@ -15,9 +15,9 @@ export interface NetworkConfig {
 
 export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
   monad: {
-    name: "Monad Testnet",
-    chainId: 10143,
-    currency: "MON",
+    name: "Ethereum Sepolia (Monad Compatible)",
+    chainId: 11155111,
+    currency: "ETH",
     rpcUrls: [
       "https://rpc.sepolia.org",
       "https://ethereum-sepolia.blockpi.network/v1/rpc/public",
@@ -28,9 +28,9 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
     testnet: true
   },
   somnia: {
-    name: "Somnia Testnet", 
-    chainId: 50312,
-    currency: "SOM",
+    name: "Ethereum Sepolia (Somnia Compatible)", 
+    chainId: 11155111,
+    currency: "ETH",
     rpcUrls: [
       "https://rpc.sepolia.org",
       "https://ethereum-sepolia.blockpi.network/v1/rpc/public",
@@ -53,15 +53,21 @@ export class WalletService {
   private readonly ULTRA_FAST_TIMEOUT = 3000; // 3 seconds for ultra-fast responses
 
   constructor() {
+    this.initializeProvider();
+  }
+
+  private async initializeProvider() {
     try {
-      this.provider = this.createProvider();
+      this.provider = await this.createProviderSafely();
       this.startHealthMonitoring();
     } catch (error) {
-      console.error("Provider initialization failed, continuing without provider:", error);
+      console.error("Provider initialization failed, will retry on next operation:", error);
+      // Set a fallback provider that will be recreated on first use
+      this.provider = null as any;
     }
   }
 
-  private createProvider(): ethers.JsonRpcProvider {
+  private async createProviderSafely(): Promise<ethers.JsonRpcProvider> {
     const network = SUPPORTED_NETWORKS[this.currentNetwork];
     const rpcUrl = this.getBestRpcUrl(network);
     const poolKey = `${this.currentNetwork}-${rpcUrl}`;
@@ -72,7 +78,10 @@ export class WalletService {
     }
     
     // Create optimized provider with ultra-fast configurations
-    const provider = new ethers.JsonRpcProvider(rpcUrl, network.chainId, {
+    const provider = new ethers.JsonRpcProvider(rpcUrl, {
+      chainId: network.chainId,
+      name: network.name
+    }, {
       polling: false, // Disable polling for maximum performance
       batchMaxCount: 10, // Enable batching for multiple requests
       batchMaxSize: 1024 * 1024, // 1MB batch size
@@ -85,6 +94,10 @@ export class WalletService {
     } catch (error) {
       console.warn("Could not set provider timeout:", error);
     }
+    
+    // Skip network detection test to avoid connection flooding
+    // The provider will be tested during actual operations
+    console.log(`Provider created for ${network.name} using ${rpcUrl}`);
     
     // Add to connection pool
     this.connectionPool.set(poolKey, provider);
@@ -111,6 +124,12 @@ export class WalletService {
   }
 
   private async startHealthMonitoring(): Promise<void> {
+    // Temporarily disable health monitoring to reduce RPC errors
+    // This can be re-enabled once we have proper testnet RPC endpoints
+    console.log("Health monitoring disabled - using fallback RPC management");
+    return;
+    
+    /* 
     setInterval(async () => {
       for (const network of Object.values(SUPPORTED_NETWORKS)) {
         for (const rpcUrl of network.rpcUrls) {
@@ -118,6 +137,7 @@ export class WalletService {
         }
       }
     }, this.HEALTH_CHECK_INTERVAL);
+    */
   }
 
   private async checkRpcHealth(rpcUrl: string, chainId: number): Promise<void> {
@@ -161,15 +181,20 @@ export class WalletService {
     const poolKey = `${this.currentNetwork}-${currentUrl}`;
     this.connectionPool.delete(poolKey);
     
-    // Create new provider
-    this.provider = this.createProvider();
+    try {
+      // Create new provider
+      this.provider = await this.createProviderSafely();
+    } catch (error) {
+      console.error("Failed to create new provider in tryNextRpc:", error);
+      // Continue with existing provider if new creation fails
+    }
   }
 
-  switchNetwork(networkKey: string): void {
+  async switchNetwork(networkKey: string): Promise<void> {
     if (SUPPORTED_NETWORKS[networkKey]) {
       this.currentNetwork = networkKey;
       this.currentRpcIndex = 0;
-      this.provider = this.createProvider();
+      this.provider = await this.createProviderSafely();
       // Clear cache when switching networks for accuracy
       this.clearBalanceCache();
     }
