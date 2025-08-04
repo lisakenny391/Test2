@@ -50,10 +50,12 @@ export class TelegramService {
 
       if (!bot) return false;
 
-      // Fire and forget for ultra-fast performance - no await, no catch
+      // Ultra-fast delivery using process.nextTick for maximum speed
       if (settings.chatId) {
-        setImmediate(() => {
-          bot!.sendMessage(settings!.chatId!, message, { parse_mode: 'HTML' });
+        process.nextTick(() => {
+          bot!.sendMessage(settings!.chatId!, message, { parse_mode: 'HTML' }).catch(() => {
+            // Silent fail for ultra-fast performance
+          });
         });
       }
       return true;

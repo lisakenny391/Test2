@@ -57,7 +57,7 @@ export const transferConfig = pgTable("transfer_config", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(),
   transferAmount: numeric("transfer_amount", { precision: 18, scale: 8 }).notNull(),
-  intervalSeconds: numeric("interval_seconds", { precision: 10, scale: 2 }).notNull(),
+  intervalSeconds: numeric("interval_seconds", { precision: 10, scale: 3 }).notNull(), // Support 0.1 second precision
   network: text("network").notNull().default("monad"), // "monad" or "somnia"
   isAutoTransferEnabled: boolean("is_auto_transfer_enabled").default(false),
   nextTransferDirection: text("next_transfer_direction").notNull(), // "A_TO_B", "B_TO_A"

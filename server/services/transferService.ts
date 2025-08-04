@@ -28,7 +28,7 @@ export class TransferService {
 
       // Handle sub-second intervals by converting to milliseconds if needed
       const intervalSeconds = parseFloat(config.intervalSeconds.toString());
-      const intervalMs = Math.max(200, Math.round(intervalSeconds * 1000)); // Min 200ms (0.2 seconds)
+      const intervalMs = Math.max(100, Math.round(intervalSeconds * 1000)); // Min 100ms (0.1 seconds) as requested
       
       if (intervalMs < 1000) {
         // Use timer for sub-second intervals - ensure consistent timing
@@ -49,8 +49,8 @@ export class TransferService {
           }
         };
         
-        // Start immediately
-        this.transferTimer = setTimeout(runTransfer, 100); // Start first transfer quickly
+        // Start immediately with ultra-fast response time
+        this.transferTimer = setTimeout(runTransfer, 50); // Start first transfer in 50ms for maximum speed
       } else {
         // Use cron for intervals >= 1 second
         const cronExpression = `*/${Math.round(intervalMs / 1000)} * * * * *`;
@@ -381,12 +381,19 @@ export class TransferService {
   }
 
   private async logSystem(level: string, message: string, metadata?: any): Promise<void> {
-    await storage.createSystemLog({
-      userId: null,
-      level,
-      message,
-      metadata,
-    });
+    try {
+      const config = await storage.getTransferConfig();
+      const userId = config?.userId || null;
+      
+      await storage.createSystemLog({
+        userId: userId,
+        level,
+        message,
+        metadata: metadata || {},
+      });
+    } catch (error) {
+      console.error("Failed to log system message:", error);
+    }
   }
 
   getTransferStatus(): {

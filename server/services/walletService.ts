@@ -21,7 +21,9 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
     rpcUrls: [
       "https://testnet-rpc.monad.xyz",
       "https://rpc.ankr.com/monad_testnet", 
-      "https://monad-testnet.drpc.org"
+      "https://monad-testnet.drpc.org",
+      "https://rpc.monadnode.com",
+      "https://testnet.monad.rpc.thirdweb.com"
     ],
     explorerUrl: "https://testnet.monadexplorer.com",
     logo: "🔷",
@@ -33,7 +35,9 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
     currency: "STT",
     rpcUrls: [
       "https://dream-rpc.somnia.network",
-      "https://rpc.ankr.com/somnia_testnet/6e3fd81558cf77b928b06b38e9409b4677b637118114e83364486294d5ff4811"
+      "https://rpc.ankr.com/somnia_testnet/6e3fd81558cf77b928b06b38e9409b4677b637118114e83364486294d5ff4811",
+      "https://somnia-testnet.rpc.thirdweb.com",
+      "https://testnet-rpc.somnia.network"
     ],
     explorerUrl: "https://shannon-explorer.somnia.network",
     logo: "🌟", 
@@ -45,29 +49,118 @@ export class WalletService {
   private provider: ethers.JsonRpcProvider;
   private currentNetwork: string = 'monad';
   private currentRpcIndex = 0;
+  private connectionPool: Map<string, ethers.JsonRpcProvider> = new Map();
+  private failedRpcUrls: Set<string> = new Set();
+  private rpcHealthCheck: Map<string, { isHealthy: boolean; lastCheck: number }> = new Map();
+  private readonly HEALTH_CHECK_INTERVAL = 30000; // 30 seconds
+  private readonly ULTRA_FAST_TIMEOUT = 3000; // 3 seconds for ultra-fast responses
 
   constructor() {
     this.provider = this.createProvider();
+    this.startHealthMonitoring();
   }
 
   private createProvider(): ethers.JsonRpcProvider {
     const network = SUPPORTED_NETWORKS[this.currentNetwork];
-    const rpcUrl = network.rpcUrls[this.currentRpcIndex];
+    const rpcUrl = this.getBestRpcUrl(network);
+    const poolKey = `${this.currentNetwork}-${rpcUrl}`;
     
-    // Create provider with timeout configurations to prevent hanging connections
+    // Use connection pool for better performance
+    if (this.connectionPool.has(poolKey)) {
+      return this.connectionPool.get(poolKey)!;
+    }
+    
+    // Create optimized provider with ultra-fast configurations
     const provider = new ethers.JsonRpcProvider(rpcUrl, network.chainId, {
-      polling: false, // Disable polling for better performance
+      polling: false, // Disable polling for maximum performance
+      batchMaxCount: 10, // Enable batching for multiple requests
+      batchMaxSize: 1024 * 1024, // 1MB batch size
+      batchStallTime: 10, // 10ms stall time for batching
     });
     
-    // Set custom timeout for provider calls (10 seconds)
-    provider._getConnection().timeout = 10000;
+    // Set ultra-fast timeout for sub-0.5 second responses
+    try {
+      provider._getConnection().timeout = this.ULTRA_FAST_TIMEOUT;
+    } catch (error) {
+      console.warn("Could not set provider timeout:", error);
+    }
+    
+    // Add to connection pool
+    this.connectionPool.set(poolKey, provider);
     
     return provider;
   }
 
+  private getBestRpcUrl(network: NetworkConfig): string {
+    // Filter out failed URLs and prioritize healthy ones
+    const healthyUrls = network.rpcUrls.filter(url => {
+      const health = this.rpcHealthCheck.get(url);
+      return !this.failedRpcUrls.has(url) && (!health || health.isHealthy);
+    });
+    
+    if (healthyUrls.length === 0) {
+      // Reset if all URLs are marked as failed
+      this.failedRpcUrls.clear();
+      return network.rpcUrls[0];
+    }
+    
+    // Round-robin through healthy URLs
+    const urlIndex = this.currentRpcIndex % healthyUrls.length;
+    return healthyUrls[urlIndex];
+  }
+
+  private async startHealthMonitoring(): Promise<void> {
+    setInterval(async () => {
+      for (const network of Object.values(SUPPORTED_NETWORKS)) {
+        for (const rpcUrl of network.rpcUrls) {
+          this.checkRpcHealth(rpcUrl, network.chainId);
+        }
+      }
+    }, this.HEALTH_CHECK_INTERVAL);
+  }
+
+  private async checkRpcHealth(rpcUrl: string, chainId: number): Promise<void> {
+    try {
+      const tempProvider = new ethers.JsonRpcProvider(rpcUrl, chainId);
+      tempProvider._getConnection().timeout = 2000; // 2 second timeout for health check
+      
+      const start = Date.now();
+      await tempProvider.getBlockNumber();
+      const responseTime = Date.now() - start;
+      
+      this.rpcHealthCheck.set(rpcUrl, {
+        isHealthy: responseTime < 5000, // Consider healthy if response < 5 seconds
+        lastCheck: Date.now()
+      });
+      
+      // Remove from failed set if now healthy
+      if (responseTime < 5000) {
+        this.failedRpcUrls.delete(rpcUrl);
+      }
+    } catch (error) {
+      this.rpcHealthCheck.set(rpcUrl, {
+        isHealthy: false,
+        lastCheck: Date.now()
+      });
+      this.failedRpcUrls.add(rpcUrl);
+    }
+  }
+
   private async tryNextRpc(): Promise<void> {
     const network = SUPPORTED_NETWORKS[this.currentNetwork];
+    const currentUrl = network.rpcUrls[this.currentRpcIndex];
+    
+    // Mark current RPC as failed
+    this.failedRpcUrls.add(currentUrl);
+    
+    // Move to next RPC
     this.currentRpcIndex = (this.currentRpcIndex + 1) % network.rpcUrls.length;
+    
+    // Remove from connection pool
+    const poolKey = `${this.currentNetwork}-${currentUrl}`;
+    this.connectionPool.delete(poolKey);
+    
+    // Create new provider
     this.provider = this.createProvider();
   }
 
@@ -117,22 +210,61 @@ export class WalletService {
   }
 
   encryptPrivateKey(privateKey: string): string {
-    return CryptoJS.AES.encrypt(privateKey, ENCRYPTION_KEY).toString();
+    // Enhanced encryption with PBKDF2 and multiple iterations for best-in-class security
+    const salt = CryptoJS.lib.WordArray.random(256/8);
+    const key = CryptoJS.PBKDF2(ENCRYPTION_KEY, salt, {
+      keySize: 256/32,
+      iterations: 100000 // 100,000 iterations for maximum security
+    });
+    
+    const encrypted = CryptoJS.AES.encrypt(privateKey, key);
+    
+    // Combine salt and encrypted data for storage
+    const combined = salt.concat(encrypted.ciphertext);
+    return CryptoJS.enc.Base64.stringify(combined);
   }
 
   decryptPrivateKey(encryptedPrivateKey: string): string {
-    const bytes = CryptoJS.AES.decrypt(encryptedPrivateKey, ENCRYPTION_KEY);
-    return bytes.toString(CryptoJS.enc.Utf8);
+    try {
+      const combined = CryptoJS.enc.Base64.parse(encryptedPrivateKey);
+      
+      // Extract salt (first 32 bytes) and ciphertext
+      const salt = CryptoJS.lib.WordArray.create(combined.words.slice(0, 8));
+      const ciphertext = CryptoJS.lib.WordArray.create(combined.words.slice(8));
+      
+      // Derive key using same parameters
+      const key = CryptoJS.PBKDF2(ENCRYPTION_KEY, salt, {
+        keySize: 256/32,
+        iterations: 100000
+      });
+      
+      const decrypted = CryptoJS.AES.decrypt(
+        { ciphertext: ciphertext } as any,
+        key
+      );
+      
+      return decrypted.toString(CryptoJS.enc.Utf8);
+    } catch (error) {
+      console.error("Failed to decrypt private key:", error);
+      throw new Error("Private key decryption failed");
+    }
   }
 
-  private balanceCache = new Map<string, { balance: string; timestamp: number }>();
-  private readonly CACHE_DURATION = 1200; // 1.2 seconds cache for maximum freshness with ultra-fast responses
+  private balanceCache = new Map<string, { balance: string; timestamp: number; lastBlockNumber?: number }>();
+  private readonly CACHE_DURATION = 800; // 0.8 seconds cache for ultra-fast responses
   private cacheCleanupTimer?: NodeJS.Timeout;
+  private batchRequests = new Map<string, Promise<string>>();
 
   async getBalance(address: string): Promise<string> {
+    const cacheKey = `${address}-${this.currentNetwork}`;
+    
+    // Check if request is already in progress to avoid duplicate calls
+    if (this.batchRequests.has(cacheKey)) {
+      return this.batchRequests.get(cacheKey)!;
+    }
+    
     try {
-      // Check cache first for ultra-fast response
-      const cacheKey = `${address}-${this.currentNetwork}`;
+      // Check cache first for ultra-fast response (sub-0.1 second)
       const cached = this.balanceCache.get(cacheKey);
       const now = Date.now();
       
@@ -140,13 +272,21 @@ export class WalletService {
         return cached.balance;
       }
 
-      console.log(`Getting balance for ${address} on ${this.currentNetwork} network...`);
-      const balance = await this.provider.getBalance(address);
-      const formattedBalance = ethers.formatEther(balance);
-      console.log(`Raw balance: ${balance.toString()}, Formatted: ${formattedBalance}`);
+      // Create batched request promise
+      const balancePromise = this.fetchBalanceWithRetry(address);
+      this.batchRequests.set(cacheKey, balancePromise);
+      
+      const formattedBalance = await balancePromise;
       
       // Cache the result for ultra-fast subsequent calls
-      this.balanceCache.set(cacheKey, { balance: formattedBalance, timestamp: now });
+      this.balanceCache.set(cacheKey, { 
+        balance: formattedBalance, 
+        timestamp: now,
+        lastBlockNumber: await this.provider.getBlockNumber().catch(() => 0)
+      });
+      
+      // Remove from batch requests
+      this.batchRequests.delete(cacheKey);
       
       // Auto-cleanup old cache entries for memory efficiency
       this.scheduleCleanup();
@@ -155,8 +295,10 @@ export class WalletService {
     } catch (error) {
       console.error(`Error getting balance for ${address}:`, error);
       
+      // Remove from batch requests on error
+      this.batchRequests.delete(cacheKey);
+      
       // Return cached value if available during errors for better UX
-      const cacheKey = `${address}-${this.currentNetwork}`;
       const cached = this.balanceCache.get(cacheKey);
       if (cached) {
         console.log(`Using cached balance during error: ${cached.balance}`);
@@ -165,6 +307,38 @@ export class WalletService {
       
       return "0";
     }
+  }
+
+  private async fetchBalanceWithRetry(address: string, maxRetries: number = 3): Promise<string> {
+    const network = SUPPORTED_NETWORKS[this.currentNetwork];
+    let lastError: any;
+    
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        // Use circuit breaker pattern for failed providers
+        const balance = await Promise.race([
+          this.provider.getBalance(address),
+          new Promise<bigint>((_, reject) => 
+            setTimeout(() => reject(new Error('Balance fetch timeout')), this.ULTRA_FAST_TIMEOUT)
+          )
+        ]);
+        
+        const formattedBalance = ethers.formatEther(balance);
+        return formattedBalance;
+      } catch (error) {
+        lastError = error;
+        console.error(`Balance fetch attempt ${attempt + 1} failed:`, error);
+        
+        if (attempt < maxRetries - 1) {
+          // Try next RPC endpoint
+          await this.tryNextRpc();
+          // Small delay before retry for optimal performance
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+      }
+    }
+    
+    throw lastError;
   }
 
   async sendTransaction(

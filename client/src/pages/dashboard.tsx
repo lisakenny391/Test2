@@ -14,6 +14,8 @@ import PrivateKeyModal from "@/components/PrivateKeyModal";
 import NetworkSwitcher from "@/components/NetworkSwitcher";
 import UserMenu from "@/components/UserMenu";
 import RemainingTransactionsDisplay from "@/components/RemainingTransactionsDisplay";
+import ExternalWalletTransfer from "@/components/ExternalWalletTransfer";
+import RealTimeStatusDashboard from "@/components/RealTimeStatusDashboard";
 import { web3Service } from "@/lib/web3";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -225,6 +227,18 @@ export default function Dashboard() {
             <SystemLogs />
             <SecuritySettings />
           </div>
+        </div>
+
+        {/* External Wallet Transfer and Real-Time Status */}
+        <div className="mt-8 space-y-6">
+          <RealTimeStatusDashboard />
+          
+          {wallets && wallets.length > 0 && config && (
+            <ExternalWalletTransfer 
+              wallets={wallets} 
+              config={config} 
+            />
+          )}
         </div>
       </div>
 

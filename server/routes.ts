@@ -857,6 +857,99 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bulk transfer endpoint for external wallets with ultra-fast execution
+  app.post("/api/transfers/bulk", async (req, res) => {
+    try {
+      const {
+        username,
+        fromWalletId,
+        toAddress,
+        amountPerTransaction,
+        numberOfTransactions,
+        intervalSeconds = 0.1
+      } = req.body;
+
+      if (!username || !fromWalletId || !toAddress || !amountPerTransaction || !numberOfTransactions) {
+        return res.status(400).json({ message: "All fields are required" });
+      }
+
+      let user = await storage.getUserByUsername(username);
+      if (!user) {
+        user = await storage.createUser({ username });
+      }
+
+      const fromWallet = await storage.getWallet(fromWalletId);
+      if (!fromWallet) {
+        return res.status(404).json({ message: "Source wallet not found" });
+      }
+
+      // Validate address format
+      if (!walletService.validateAddress(toAddress)) {
+        return res.status(400).json({ message: "Invalid external wallet address" });
+      }
+
+      // Calculate total cost and validate balance
+      const totalAmount = parseFloat(amountPerTransaction) * parseInt(numberOfTransactions);
+      const estimatedGas = 0.001 * parseInt(numberOfTransactions);
+      const totalCost = totalAmount + estimatedGas;
+      
+      const currentBalance = parseFloat(fromWallet.balance);
+      if (currentBalance < totalCost) {
+        return res.status(400).json({ 
+          message: "Insufficient balance",
+          details: `Need ${totalCost.toFixed(6)} tokens, but wallet has ${currentBalance.toFixed(6)}`,
+          required: totalCost,
+          available: currentBalance
+        });
+      }
+
+      // Execute bulk transfers with ultra-fast intervals
+      const batchId = `bulk_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      let successCount = 0;
+      
+      // Schedule all transactions with precise intervals
+      for (let i = 0; i < parseInt(numberOfTransactions); i++) {
+        const delay = i * Math.max(0.1, parseFloat(intervalSeconds)) * 1000;
+        
+        setTimeout(async () => {
+          try {
+            const result = await transferService.executeTransfer(
+              fromWalletId,
+              toAddress,
+              amountPerTransaction.toString(),
+              false
+            );
+
+            if (result.success) {
+              successCount++;
+              console.log(`Bulk transfer ${i + 1}/${numberOfTransactions} completed: ${result.transactionId}`);
+            } else {
+              console.error(`Bulk transfer ${i + 1}/${numberOfTransactions} failed: ${result.error}`);
+            }
+          } catch (error: any) {
+            console.error(`Bulk transfer ${i + 1} error:`, error);
+          }
+        }, delay);
+      }
+
+      // Notify about bulk transfer start
+      try {
+        await globalTelegramService.notifyAutoTransferStart(user.username);
+      } catch (error) {
+        console.error("Failed to send telegram notification:", error);
+      }
+        
+      res.json({ 
+        success: true, 
+        message: `Bulk transfer started: ${numberOfTransactions} transactions`,
+        batchId: batchId,
+        estimatedCompletion: Math.max(0.1, parseFloat(intervalSeconds)) * parseInt(numberOfTransactions)
+      });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   // Telegram settings routes (simplified for global service)
   app.get("/api/telegram/settings/:username", async (req, res) => {
     try {
