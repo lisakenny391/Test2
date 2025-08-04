@@ -201,6 +201,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // This allows users to use the same wallet on both networks if desired
 
         // Additional security check: Ensure both addresses are valid
+        const { ethers } = await import("ethers");
         if (!ethers.isAddress(testWalletA.address) || !ethers.isAddress(testWalletB.address)) {
           return res.status(400).json({ 
             message: "Private keys generate invalid wallet addresses",
