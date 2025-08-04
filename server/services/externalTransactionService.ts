@@ -1,4 +1,4 @@
-import { storage } from '../db';
+import { storage } from '../storage';
 import { walletService } from './walletService';
 import { transferService } from './transferService';
 
