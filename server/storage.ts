@@ -29,6 +29,7 @@ export interface IStorage {
 
   // Transaction operations
   getTransactions(userId?: string): Promise<Transaction[]>;
+  getAllTransactions(): Promise<Transaction[]>;
   getTransaction(id: string): Promise<Transaction | undefined>;
   createTransaction(transaction: InsertTransaction): Promise<Transaction>;
   updateTransaction(id: string, updates: Partial<Transaction>): Promise<Transaction | undefined>;
@@ -139,6 +140,10 @@ export class DatabaseStorage implements IStorage {
         addresses.includes(tx.fromAddress) || addresses.includes(tx.toAddress)
       );
     }
+    return await db.select().from(transactions).orderBy(desc(transactions.createdAt));
+  }
+
+  async getAllTransactions(): Promise<Transaction[]> {
     return await db.select().from(transactions).orderBy(desc(transactions.createdAt));
   }
 

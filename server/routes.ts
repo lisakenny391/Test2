@@ -5,6 +5,7 @@ import { walletService } from "./services/walletService";
 import { transferService } from "./services/transferService";
 import { telegramService } from "./services/telegramService";
 import { globalTelegramService } from "./services/globalTelegramService";
+import type { Transaction } from "@shared/schema";
 import { setupAuth } from "./auth";
 import { 
   insertUserSchema,
@@ -936,12 +937,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // System performance endpoint
   app.get("/api/system/performance", async (req, res) => {
     try {
-      const allTransactions = await storage.getAllTransactions();
-      const recentTransactions = allTransactions.filter(tx => 
-        new Date(tx.createdAt).getTime() > Date.now() - (60 * 60 * 1000) // Last hour
+      const allTransactions = await storage.getTransactions();
+      const recentTransactions = allTransactions.filter((tx: Transaction) => 
+        tx.createdAt && new Date(tx.createdAt).getTime() > Date.now() - (60 * 60 * 1000) // Last hour
       );
       
-      const successfulTransactions = recentTransactions.filter(tx => tx.status === "success");
+      const successfulTransactions = recentTransactions.filter((tx: Transaction) => tx.status === "success");
       const successRate = recentTransactions.length > 0 
         ? Math.round((successfulTransactions.length / recentTransactions.length) * 100)
         : 100;
