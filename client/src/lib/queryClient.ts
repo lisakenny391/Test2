@@ -21,9 +21,9 @@ export async function apiRequest(
     if (!controller.signal.aborted) {
       timeoutId = setTimeout(() => {
         if (!controller.signal.aborted) {
-          controller.abort('Request timeout after 3 seconds');
+          controller.abort('Request timeout after 10 seconds');
         }
-      }, 3000); // Ultra-fast 3-second timeout for maximum speed
+      }, 10000); // 10-second timeout to prevent frequent timeouts
     }
 
     const res = await fetch(url, {
@@ -40,7 +40,7 @@ export async function apiRequest(
   } catch (error) {
     if (timeoutId) clearTimeout(timeoutId);
     if (error instanceof Error && error.name === 'AbortError') {
-      throw new Error('Request timeout after 3 seconds');
+      throw new Error('Request timeout after 10 seconds');
     }
     throw error;
   }
@@ -61,9 +61,9 @@ export const getQueryFn: <T>(options: {
       if (!controller.signal.aborted) {
         timeoutId = setTimeout(() => {
           if (!controller.signal.aborted) {
-            controller.abort('Request timeout after 3 seconds');
+            controller.abort('Request timeout after 10 seconds');
           }
-        }, 3000); // Ultra-fast 3-second timeout for queries
+        }, 10000); // 10-second timeout for queries
       }
       
       const res = await fetch(queryKey.join("/") as string, {
@@ -82,7 +82,7 @@ export const getQueryFn: <T>(options: {
     } catch (error) {
       if (timeoutId) clearTimeout(timeoutId);
       if (error instanceof Error && error.name === 'AbortError') {
-        throw new Error('Request timeout after 3 seconds');
+        throw new Error('Request timeout after 10 seconds');
       }
       throw error;
     }

@@ -15,28 +15,27 @@ export interface NetworkConfig {
 
 export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
   monad: {
-    name: "Ethereum Sepolia (Monad Compatible)",
-    chainId: 11155111,
-    currency: "ETH",
+    name: "Monad Testnet",
+    chainId: 10143,
+    currency: "MON",
     rpcUrls: [
-      "https://rpc.sepolia.org",
-      "https://ethereum-sepolia.blockpi.network/v1/rpc/public",
-      "https://sepolia.infura.io/v3/9aa3d95b3bc440fa88ea12eaa4456161"
+      "https://testnet-rpc.monad.xyz",
+      "https://rpc.ankr.com/monad_testnet",
+      "https://monad-testnet.drpc.org"
     ],
-    explorerUrl: "https://sepolia.etherscan.io",
+    explorerUrl: "https://explorer.monad.xyz",
     logo: "🔷",
     testnet: true
   },
   somnia: {
-    name: "Ethereum Sepolia (Somnia Compatible)", 
-    chainId: 11155111,
-    currency: "ETH",
+    name: "Somnia Testnet", 
+    chainId: 50312,
+    currency: "STT",
     rpcUrls: [
-      "https://rpc.sepolia.org",
-      "https://ethereum-sepolia.blockpi.network/v1/rpc/public",
-      "https://sepolia.infura.io/v3/9aa3d95b3bc440fa88ea12eaa4456161"
+      "https://dream-rpc.somnia.network",
+      "https://rpc.ankr.com/somnia_testnet/6e3fd81558cf77b928b06b38e9409b4677b637118114e83364486294d5ff4811"
     ],
-    explorerUrl: "https://sepolia.etherscan.io",
+    explorerUrl: "https://explorer.somnia.network",
     logo: "🌟", 
     testnet: true
   }
