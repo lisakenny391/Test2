@@ -73,8 +73,8 @@ export default function TransactionHistory() {
         `#${String(index + 1).padStart(4, '0')}`, // Numbered transactions with leading zeros
         new Date(tx.createdAt).toISOString(),
         getTransactionLabel(tx),
-        tx.fromAddress || tx.fromWallet || "N/A",
-        tx.toAddress || tx.toWallet || "N/A", 
+        tx.fromAddress || "N/A",
+        tx.toAddress || "N/A", 
         `${tx.amount}`,
         tx.network || "SOMNIA",
         tx.status,

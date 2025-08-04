@@ -15,9 +15,9 @@ export interface NetworkConfig {
 
 export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
   monad: {
-    name: "Ethereum Sepolia",
-    chainId: 11155111,
-    currency: "SepoliaETH",
+    name: "Monad Testnet",
+    chainId: 10143,
+    currency: "MON",
     rpcUrls: [
       "https://rpc.sepolia.org",
       "https://ethereum-sepolia.blockpi.network/v1/rpc/public",
@@ -28,9 +28,9 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
     testnet: true
   },
   somnia: {
-    name: "Ethereum Sepolia", 
-    chainId: 11155111,
-    currency: "SepoliaETH",
+    name: "Somnia Testnet", 
+    chainId: 50312,
+    currency: "SOM",
     rpcUrls: [
       "https://rpc.sepolia.org",
       "https://ethereum-sepolia.blockpi.network/v1/rpc/public",
@@ -43,7 +43,7 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
 };
 
 export class WalletService {
-  private provider: ethers.JsonRpcProvider;
+  private provider!: ethers.JsonRpcProvider;
   private currentNetwork: string = 'monad';
   private currentRpcIndex = 0;
   private connectionPool: Map<string, ethers.JsonRpcProvider> = new Map();
