@@ -505,6 +505,114 @@ export class TransferService {
     }
   }
 
+  // Ultra-fast bulk external transfer execution with up to 100,000 transfers
+  async executeBulkExternalTransfer(params: {
+    bulkTransferId: string;
+    username: string;
+    wallet: any;
+    toAddress: string;
+    amountPerTransaction: number;
+    numberOfTransactions: number;
+    intervalSeconds: number;
+  }): Promise<void> {
+    const {
+      bulkTransferId,
+      username,
+      wallet,
+      toAddress,
+      amountPerTransaction,
+      numberOfTransactions,
+      intervalSeconds
+    } = params;
+
+    let completedTransactions = 0;
+    let failedTransactions = 0;
+
+    try {
+      const user = await storage.getUserByUsername(username);
+      if (!user) throw new Error("User not found");
+
+      await this.logSystem("info", 
+        `Executing bulk transfer: ${numberOfTransactions} transactions of ${amountPerTransaction} tokens each`
+      );
+
+      // Execute transfers with ultra-fast intervals
+      for (let i = 0; i < numberOfTransactions; i++) {
+        if (this.emergencyStop) {
+          await this.logSystem("warning", 
+            `Bulk transfer ${bulkTransferId} stopped at transaction ${i + 1}/${numberOfTransactions} due to emergency stop`
+          );
+          break;
+        }
+
+        try {
+          // Ultra-fast concurrent execution
+          const privateKey = walletService.decryptPrivateKey(wallet.encryptedPrivateKey);
+          const result = await walletService.sendTransaction(
+            privateKey,
+            toAddress,
+            amountPerTransaction.toString()
+          );
+
+          if (result.success) {
+            // Record successful transaction with enhanced metadata
+            await storage.createTransaction({
+              fromAddress: wallet.address,
+              toAddress,
+              amount: amountPerTransaction.toString(),
+              status: "success",
+              direction: "external",
+              isAutomatic: false,
+              transactionHash: result.hash,
+              errorMessage: null,
+              gasUsed: result.gasUsed,
+            });
+
+            completedTransactions++;
+            
+            // Log progress every 100 transactions for performance
+            if ((i + 1) % 100 === 0 || i === numberOfTransactions - 1) {
+              await this.logSystem("info", 
+                `Bulk transfer progress: ${i + 1}/${numberOfTransactions} completed`
+              );
+            }
+          } else {
+            failedTransactions++;
+            await this.logSystem("warning", 
+              `Transaction ${i + 1} failed: ${result.error}`
+            );
+          }
+
+          // Ultra-fast interval management (minimum 0.1 seconds)
+          if (i < numberOfTransactions - 1) {
+            await new Promise(resolve => setTimeout(resolve, intervalSeconds * 1000));
+          }
+
+        } catch (txError: any) {
+          failedTransactions++;
+          await this.logSystem("error", 
+            `Transaction ${i + 1} error: ${txError.message}`
+          );
+        }
+      }
+
+      // Final summary
+      const successRate = ((completedTransactions / numberOfTransactions) * 100).toFixed(1);
+      await this.logSystem("success", 
+        `Bulk transfer ${bulkTransferId} completed: ${completedTransactions}/${numberOfTransactions} successful (${successRate}% success rate)`
+      );
+
+      // Update wallet balances after bulk operation
+      await this.updateWalletBalances();
+
+    } catch (error: any) {
+      await this.logSystem("error", 
+        `Bulk transfer ${bulkTransferId} failed: ${error.message}`
+      );
+      throw error;
+    }
+  }
+
   private async logSystem(level: string, message: string, metadata?: any): Promise<void> {
     try {
       const config = await storage.getTransferConfig();

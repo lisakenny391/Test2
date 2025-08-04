@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { SendHorizontal, Wallet, Target, Clock, Calculator } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { SendHorizontal, Wallet, Target, Clock, Calculator, Zap, AlertTriangle, CheckCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUsername } from "@/hooks/useUsername";
 import { apiRequest } from "@/lib/queryClient";
@@ -28,12 +29,19 @@ export default function ExternalWalletTransfer({ wallets, config }: ExternalWall
   const [numberOfTx, setNumberOfTx] = useState("1");
   const [intervalSeconds, setIntervalSeconds] = useState("0.1");
   const [transferMode, setTransferMode] = useState<"single" | "bulk">("single");
+  const [bulkProgress, setBulkProgress] = useState({ completed: 0, total: 0, isRunning: false });
 
   // Calculate total metrics
-  const totalAmount = parseFloat(amountPerTx) * parseFloat(numberOfTx);
-  const totalTime = parseFloat(intervalSeconds) * (parseFloat(numberOfTx) - 1);
-  const estimatedGas = 0.001 * parseFloat(numberOfTx);
+  const totalAmount = parseFloat(amountPerTx || "0") * parseFloat(numberOfTx || "1");
+  const totalTime = parseFloat(intervalSeconds || "0.1") * (parseFloat(numberOfTx || "1") - 1);
+  const estimatedGas = 0.001 * parseFloat(numberOfTx || "1");
   const totalCost = totalAmount + estimatedGas;
+  
+  // Validation constraints
+  const maxTransactions = 100000;
+  const minInterval = 0.1;
+  const isValidNumberOfTx = parseFloat(numberOfTx || "1") <= maxTransactions && parseFloat(numberOfTx || "1") >= 1;
+  const isValidInterval = parseFloat(intervalSeconds || "0.1") >= minInterval;
 
   // Single transfer mutation
   const singleTransferMutation = useMutation({
@@ -46,8 +54,8 @@ export default function ExternalWalletTransfer({ wallets, config }: ExternalWall
         title: "Transfer Sent",
         description: "Transaction has been submitted to the blockchain",
       });
-      queryClient.invalidateQueries({ queryKey: ["transactions"] });
-      queryClient.invalidateQueries({ queryKey: ["wallets"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/wallets"] });
       // Reset form
       setSelectedWallet("");
       setExternalAddress("");
@@ -68,23 +76,22 @@ export default function ExternalWalletTransfer({ wallets, config }: ExternalWall
       const response = await apiRequest("POST", "/api/transfers/bulk", data);
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      setBulkProgress({ completed: 0, total: parseInt(numberOfTx), isRunning: true });
       toast({
-        title: "Bulk Transfer Started",
-        description: `${numberOfTx} transactions scheduled with ${intervalSeconds}s intervals`,
+        title: "Ultra-Fast Bulk Transfer Started",
+        description: `${numberOfTx} transactions initiated with ${intervalSeconds}s intervals. Estimated completion: ${data.estimatedCompletionTime?.toFixed(1)}s`,
       });
-      queryClient.invalidateQueries({ queryKey: ["transactions"] });
-      queryClient.invalidateQueries({ queryKey: ["wallets"] });
-      // Reset form
+      queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/wallets"] });
+      // Reset form but keep bulk settings
       setSelectedWallet("");
       setExternalAddress("");
       setAmountPerTx("0.1");
-      setNumberOfTx("1");
-      setIntervalSeconds("0.1");
     },
     onError: (error: any) => {
       toast({
-        title: "Transfer Failed",
+        title: "Bulk Transfer Failed",
         description: error.message || "Failed to start bulk transfer",
         variant: "destructive",
       });
@@ -169,7 +176,7 @@ export default function ExternalWalletTransfer({ wallets, config }: ExternalWall
           External Wallet Transfer
         </CardTitle>
         <p className="text-sm text-gray-400">
-          Send tokens to any external wallet address (single or bulk transfers)
+          Send tokens to any external wallet address (single or bulk transfers up to 100,000)
         </p>
       </CardHeader>
       <CardContent>
@@ -267,52 +274,73 @@ export default function ExternalWalletTransfer({ wallets, config }: ExternalWall
                 id="amount-per-tx"
                 type="number"
                 step="0.000001"
-                min="0.00001"
-                max="1000"
+                min="0"
+                placeholder="0.1"
                 value={amountPerTx}
                 onChange={(e) => setAmountPerTx(e.target.value)}
                 className="bg-gray-700 border-gray-600 text-white"
-                data-testid="input-amount-per-tx"
+                data-testid="input-amount"
               />
             </div>
-            
+
             {transferMode === "bulk" && (
               <>
                 <div className="space-y-2">
-                  <Label htmlFor="number-of-tx" className="text-white">
-                    Number of Transactions
-                  </Label>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="number-of-tx" className="text-white">
+                      Number of Transactions
+                    </Label>
+                    <Badge variant={isValidNumberOfTx ? "default" : "destructive"} className="text-xs">
+                      Max: {maxTransactions.toLocaleString()}
+                    </Badge>
+                  </div>
                   <Input
                     id="number-of-tx"
                     type="number"
                     min="1"
-                    max="100"
+                    max={maxTransactions}
+                    placeholder="1"
                     value={numberOfTx}
                     onChange={(e) => setNumberOfTx(e.target.value)}
-                    className="bg-gray-700 border-gray-600 text-white"
-                    data-testid="input-number-of-tx"
+                    className={`bg-gray-700 border-gray-600 text-white ${
+                      !isValidNumberOfTx ? 'border-red-500' : ''
+                    }`}
+                    data-testid="input-number-transactions"
                   />
+                  {!isValidNumberOfTx && (
+                    <p className="text-xs text-red-400">
+                      Must be between 1 and {maxTransactions.toLocaleString()} transactions
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="interval" className="text-white">
-                    <Clock className="inline w-4 h-4 mr-2" />
-                    Interval Between Transactions (seconds)
-                  </Label>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="interval-seconds" className="text-white">
+                      Interval Between Transactions (seconds)
+                    </Label>
+                    <Badge variant={isValidInterval ? "default" : "destructive"} className="text-xs">
+                      Min: {minInterval}s
+                    </Badge>
+                  </div>
                   <Input
-                    id="interval"
+                    id="interval-seconds"
                     type="number"
                     step="0.1"
-                    min="0.1"
-                    max="3600"
+                    min={minInterval}
+                    placeholder="0.1"
                     value={intervalSeconds}
                     onChange={(e) => setIntervalSeconds(e.target.value)}
-                    className="bg-gray-700 border-gray-600 text-white"
+                    className={`bg-gray-700 border-gray-600 text-white ${
+                      !isValidInterval ? 'border-red-500' : ''
+                    }`}
                     data-testid="input-interval-seconds"
                   />
-                  <p className="text-xs text-gray-400">
-                    Minimum interval: 0.1 seconds for high-speed transfers
-                  </p>
+                  {!isValidInterval && (
+                    <p className="text-xs text-red-400">
+                      Minimum interval is {minInterval} seconds for ultra-fast performance
+                    </p>
+                  )}
                 </div>
               </>
             )}
@@ -321,68 +349,117 @@ export default function ExternalWalletTransfer({ wallets, config }: ExternalWall
           <Separator className="bg-gray-600" />
 
           {/* Transfer Summary */}
-          <div className="bg-gradient-to-r from-blue-900/30 to-purple-900/30 rounded-lg p-4 border border-blue-500/20">
-            <div className="flex items-center mb-3">
-              <Calculator className="text-blue-400 mr-2" />
-              <span className="text-lg font-semibold text-white">Transfer Summary</span>
-            </div>
+          <div className="bg-gray-700 rounded-lg p-4 space-y-3">
+            <h3 className="text-white font-semibold flex items-center">
+              <Calculator className="w-4 h-4 mr-2" />
+              Transfer Summary
+            </h3>
             
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
-                <div className="text-gray-400">Total Amount</div>
-                <div className="text-white font-medium">{totalAmount.toFixed(6)} tokens</div>
+                <span className="text-gray-400">Total Amount</span>
+                <p className="text-white font-mono" data-testid="text-total-amount">
+                  {totalAmount.toFixed(6)} tokens
+                </p>
               </div>
               
               <div>
-                <div className="text-gray-400">Estimated Gas</div>
-                <div className="text-orange-400 font-medium">{estimatedGas.toFixed(6)} tokens</div>
+                <span className="text-gray-400">Estimated Gas</span>
+                <p className="text-white font-mono" data-testid="text-estimated-gas">
+                  {estimatedGas.toFixed(6)} tokens
+                </p>
               </div>
               
               <div>
-                <div className="text-gray-400">Total Cost</div>
-                <div className="text-red-400 font-medium">{totalCost.toFixed(6)} tokens</div>
+                <span className="text-gray-400">Total Cost</span>
+                <p className="text-white font-mono font-bold" data-testid="text-total-cost">
+                  {totalCost.toFixed(6)} tokens
+                </p>
               </div>
               
-              <div>
-                <div className="text-gray-400">Estimated Time</div>
-                <div className="text-green-400 font-medium">{totalTime.toFixed(1)} seconds</div>
-              </div>
+              {transferMode === "bulk" && (
+                <div>
+                  <span className="text-gray-400">Estimated Time</span>
+                  <p className="text-white font-mono" data-testid="text-estimated-time">
+                    {totalTime < 60 
+                      ? `${totalTime.toFixed(1)} seconds`
+                      : `${(totalTime / 60).toFixed(1)} minutes`
+                    }
+                  </p>
+                </div>
+              )}
             </div>
+
+            {/* Ultra-Fast Performance Indicators */}
+            {transferMode === "bulk" && isValidInterval && (
+              <div className="flex items-center space-x-2 text-green-400 text-xs mt-2">
+                <Zap className="w-3 h-3" />
+                <span>Ultra-Fast Mode: {minInterval}s intervals</span>
+                <CheckCircle className="w-3 h-3" />
+                <span>Up to {maxTransactions.toLocaleString()} transfers supported</span>
+              </div>
+            )}
           </div>
+
+          {/* Bulk Transfer Progress */}
+          {transferMode === "bulk" && bulkProgress.isRunning && (
+            <div className="bg-blue-900/20 border border-blue-600 rounded-lg p-4">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-blue-400 font-semibold">Bulk Transfer in Progress</span>
+                <Badge variant="outline" className="text-blue-400 border-blue-400">
+                  {bulkProgress.completed} / {bulkProgress.total}
+                </Badge>
+              </div>
+              <Progress 
+                value={(bulkProgress.completed / bulkProgress.total) * 100} 
+                className="w-full"
+              />
+              <p className="text-xs text-gray-400 mt-2">
+                Progress: {((bulkProgress.completed / bulkProgress.total) * 100).toFixed(1)}%
+              </p>
+            </div>
+          )}
 
           {/* Submit Button */}
           <Button
             type="submit"
             disabled={
-              (transferMode === "single" ? singleTransferMutation.isPending : bulkTransferMutation.isPending) || 
+              singleTransferMutation.isPending || 
+              bulkTransferMutation.isPending || 
               !selectedWallet || 
-              !externalAddress ||
+              !externalAddress || 
+              !amountPerTx ||
+              (transferMode === "bulk" && (!isValidNumberOfTx || !isValidInterval)) ||
               wallets.length === 0
             }
-            className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
-            data-testid={transferMode === "single" ? "button-send-transfer" : "button-start-bulk-transfer"}
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white disabled:bg-gray-600 disabled:cursor-not-allowed"
+            data-testid="button-submit-transfer"
           >
-            {(transferMode === "single" ? singleTransferMutation.isPending : bulkTransferMutation.isPending) ? (
+            {singleTransferMutation.isPending || bulkTransferMutation.isPending ? (
               <div className="flex items-center">
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                {transferMode === "single" ? "Sending..." : "Starting Transfer..."}
+                <Clock className="w-4 h-4 mr-2 animate-spin" />
+                {transferMode === "single" ? "Sending..." : "Starting Bulk Transfer..."}
               </div>
             ) : (
               <div className="flex items-center">
-                <SendHorizontal className="mr-2 h-4 w-4" />
+                <SendHorizontal className="w-4 h-4 mr-2" />
                 {transferMode === "single" 
-                  ? `Send ${amountPerTx} Tokens` 
-                  : `Start Bulk Transfer (${numberOfTx} transactions)`
+                  ? `Send ${amountPerTx || "0"} Tokens` 
+                  : `Start ${numberOfTx || "1"} Bulk Transfers`
                 }
               </div>
             )}
           </Button>
 
+          {/* Warning for no wallets */}
           {wallets.length === 0 && (
-            <div className="bg-yellow-900/30 border border-yellow-600 rounded-lg p-3">
-              <p className="text-yellow-400 text-sm">
-                ⚠️ No wallets available. Please create a wallet first to enable transfers.
-              </p>
+            <div className="bg-yellow-900/20 border border-yellow-600 rounded-lg p-4">
+              <div className="flex items-center text-yellow-400">
+                <AlertTriangle className="w-4 h-4 mr-2" />
+                <span className="text-sm">
+                  No wallets available. Please create a wallet first to enable transfers.
+                </span>
+              </div>
             </div>
           )}
         </form>

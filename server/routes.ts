@@ -16,6 +16,9 @@ import {
   insertTelegramSettingsSchema
 } from "@shared/schema";
 import { z } from "zod";
+import { nanoid } from "nanoid";
+
+const generateId = () => nanoid();
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication
@@ -316,6 +319,87 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(transactions);
     } catch (error: any) {
       res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Enhanced bulk external transfer route with ultra-fast performance
+  app.post("/api/transfers/bulk", async (req, res) => {
+    try {
+      const { 
+        username, 
+        fromWalletId, 
+        toAddress, 
+        amountPerTransaction, 
+        numberOfTransactions, 
+        intervalSeconds 
+      } = req.body;
+      
+      if (!username || !fromWalletId || !toAddress || !amountPerTransaction || !numberOfTransactions || !intervalSeconds) {
+        return res.status(400).json({ error: "Missing required fields for bulk transfer" });
+      }
+
+      // Validate constraints
+      const maxTransactions = 100000;
+      const minInterval = 0.1;
+      const numTx = parseInt(numberOfTransactions);
+      const interval = parseFloat(intervalSeconds);
+      
+      if (numTx < 1 || numTx > maxTransactions) {
+        return res.status(400).json({ 
+          error: `Number of transactions must be between 1 and ${maxTransactions}` 
+        });
+      }
+      
+      if (interval < minInterval) {
+        return res.status(400).json({ 
+          error: `Minimum interval is ${minInterval} seconds for ultra-fast performance` 
+        });
+      }
+
+      let user = await storage.getUserByUsername(username);
+      if (!user) {
+        user = await storage.createUser({ username });
+      }
+
+      const wallet = await storage.getWallet(fromWalletId);
+      if (!wallet || wallet.userId !== user.id) {
+        return res.status(404).json({ error: "Wallet not found" });
+      }
+
+      // Start bulk transfer process with ultra-fast execution
+      const bulkTransferId = generateId();
+      
+      // Log the bulk transfer start
+      await storage.createSystemLog({
+        userId: user.id,
+        level: "info",
+        message: `Starting bulk transfer: ${numTx} transactions to ${toAddress} with ${interval}s intervals`,
+        metadata: { bulkTransferId, toAddress, numTx, interval }
+      });
+
+      // Execute bulk transfers asynchronously for ultra-fast response
+      transferService.executeBulkExternalTransfer({
+        bulkTransferId,
+        username,
+        wallet,
+        toAddress,
+        amountPerTransaction: parseFloat(amountPerTransaction),
+        numberOfTransactions: numTx,
+        intervalSeconds: interval
+      }).catch(error => {
+        console.error("Bulk transfer execution error:", error);
+      });
+
+      res.json({ 
+        success: true, 
+        bulkTransferId,
+        message: `Bulk transfer started: ${numTx} transactions with ${interval}s intervals`,
+        estimatedCompletionTime: interval * (numTx - 1)
+      });
+
+    } catch (error: any) {
+      console.error("Bulk transfer error:", error);
+      res.status(500).json({ error: error.message });
     }
   });
 
