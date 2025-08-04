@@ -107,6 +107,13 @@ Default network: User switches between Monad and Somnia testnets as needed
   - Calculates A→B and B→A possible transfers separately  
   - Provides total remaining count for better user insight
   - Accounts for gas fees (0.001 minimum balance) in all calculations
+- **Comprehensive Remaining Transaction Analysis**: Added RemainingTransactionsDisplay component
+  - Multi-factor calculation: wallet balances + gas fees + transfer amount + minimum transfer (0.00001)
+  - Individual wallet analysis showing remaining transactions per direction (A→B, B→A)
+  - Total calculation with 5% safety margin to prevent transaction failures
+  - Real-time calculation breakdown showing cost per transaction formula
+  - Visual display with tooltips explaining all calculation factors
+  - Enhanced transfer cost validation ensuring minimum transfer requirements are met
 - **Memory Management**: Auto-cleanup of balance cache entries to prevent memory leaks
 - **Fixed Interval Precision**: Changed intervalSeconds from integer to decimal (precision 10, scale 2) to support 0.2-second intervals
 - **Updated Default Intervals**: Changed default transfer interval from 1 second to 0.2 seconds as requested

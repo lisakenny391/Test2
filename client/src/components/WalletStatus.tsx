@@ -27,6 +27,15 @@ export default function WalletStatus({ onShowPrivateKey }: WalletStatusProps) {
     staleTime: 1000, // Consider data stale after 1 second
   });
 
+  const { data: config } = useQuery({
+    queryKey: ["transfer-config", username],
+    queryFn: async () => {
+      const response = await apiRequest("GET", `/api/transfer-config/${username}`);
+      return response.json();
+    },
+    staleTime: 5000, // Config changes less frequently
+  });
+
   const walletArray = Array.isArray(wallets) ? wallets : [];
   const walletA = walletArray.find((w: any) => w.name === "Wallet A");
   const walletB = walletArray.find((w: any) => w.name === "Wallet B");
@@ -121,6 +130,31 @@ export default function WalletStatus({ onShowPrivateKey }: WalletStatusProps) {
             </Button>
           </div>
         </div>
+        {/* Enhanced Remaining Transactions Calculation */}
+        {wallet?.balance && config?.transferAmount && (
+          <div className="flex justify-between text-sm items-center mt-2 p-2 bg-gray-600 rounded">
+            <span className="text-gray-300">Remaining TX:</span>
+            <div className="text-right">
+              <div className="font-medium text-green-400">
+                {(() => {
+                  const balanceNum = parseFloat(wallet.balance) || 0;
+                  const transferNum = parseFloat(config.transferAmount) || 0.1;
+                  const gasFeeCost = 0.001; // Gas fee per transaction
+                  const minTransferAmount = 0.00001; // Minimum transfer amount on both blockchains
+                  const actualTransferAmount = Math.max(transferNum, minTransferAmount);
+                  const totalCostPerTx = actualTransferAmount + gasFeeCost;
+                  const remainingTx = Math.max(0, Math.floor(balanceNum / totalCostPerTx));
+                  const safeRemaining = Math.floor(remainingTx * 0.95); // 5% safety margin
+                  
+                  return safeRemaining;
+                })()}
+              </div>
+              <div className="text-xs text-gray-400">
+                Cost: {config.transferAmount} + 0.001 gas
+              </div>
+            </div>
+          </div>
+        )}
         <div className="flex justify-between text-sm">
           <span className="text-gray-400">Private Key:</span>
           <Button

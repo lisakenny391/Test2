@@ -88,11 +88,34 @@ export default function TransferConfiguration() {
     return null;
   };
 
-  const calculateEstimatedTransactions = (amount: string): number => {
-    // Estimate based on typical testnet balance
-    const avgBalance = 0.5; // Estimated average balance
+  const calculateEstimatedTransactions = (amount: string, walletBalances?: any[]): number => {
+    if (!walletBalances || walletBalances.length === 0) {
+      // Fallback estimate if no wallet data available
+      const avgBalance = 0.5;
+      const transferAmount = parseFloat(amount) || 0.1;
+      const gasFeeCost = 0.001;
+      const minTransferAmount = 0.00001;
+      const actualTransferAmount = Math.max(transferAmount, minTransferAmount);
+      const totalCostPerTx = actualTransferAmount + gasFeeCost;
+      return Math.max(0, Math.floor(avgBalance / totalCostPerTx));
+    }
+
+    // Use actual wallet balances for precise calculation
     const transferAmount = parseFloat(amount) || 0.1;
-    return Math.floor((avgBalance - 0.001) / transferAmount);
+    const gasFeeCost = 0.001;
+    const minTransferAmount = 0.00001;
+    const actualTransferAmount = Math.max(transferAmount, minTransferAmount);
+    const totalCostPerTx = actualTransferAmount + gasFeeCost;
+    
+    let totalRemaining = 0;
+    walletBalances.forEach(wallet => {
+      const balance = parseFloat(wallet.balance) || 0;
+      const remaining = Math.max(0, Math.floor(balance / totalCostPerTx));
+      totalRemaining += remaining;
+    });
+    
+    // Apply safety margin
+    return Math.floor(totalRemaining * 0.95);
   };
 
   const onSubmit = (data: ConfigForm) => {

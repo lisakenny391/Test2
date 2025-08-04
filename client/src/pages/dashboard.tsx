@@ -13,6 +13,7 @@ import TransferExplanation from "@/components/TransferExplanation";
 import PrivateKeyModal from "@/components/PrivateKeyModal";
 import NetworkSwitcher from "@/components/NetworkSwitcher";
 import UserMenu from "@/components/UserMenu";
+import RemainingTransactionsDisplay from "@/components/RemainingTransactionsDisplay";
 import { web3Service } from "@/lib/web3";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -57,6 +58,25 @@ export default function Dashboard() {
       return { connected: isConnected };
     },
     refetchInterval: 30000,
+  });
+
+  const { data: wallets } = useQuery({
+    queryKey: ["wallets", username],
+    queryFn: async () => {
+      const response = await apiRequest("GET", `/api/wallets/${username}`);
+      return response.json();
+    },
+    refetchInterval: 2000,
+    staleTime: 1000,
+  });
+
+  const { data: config } = useQuery({
+    queryKey: ["transfer-config", username],
+    queryFn: async () => {
+      const response = await apiRequest("GET", `/api/transfer-config/${username}`);
+      return response.json();
+    },
+    staleTime: 5000,
   });
 
   const { data: transferStatus } = useQuery({
@@ -189,6 +209,11 @@ export default function Dashboard() {
           {/* Center Column - Wallet Status */}
           <div className="lg:col-span-1 space-y-6">
             <WalletStatus onShowPrivateKey={handleShowPrivateKey} />
+            <RemainingTransactionsDisplay
+              walletA={wallets?.find((w: any) => w.name === "Wallet A")}
+              walletB={wallets?.find((w: any) => w.name === "Wallet B")}
+              config={config}
+            />
             <TransferExplanation />
             <TransferFlow />
             <QuickActions />

@@ -121,10 +121,14 @@ export class TransferService {
         walletService.getBalance(walletB.address)
       ]);
 
-      // Check if both wallets have insufficient funds
+      // Enhanced balance check with comprehensive factors
       const transferAmountNum = parseFloat(config.transferAmount);
       const balanceANum = parseFloat(balanceA);
       const balanceBNum = parseFloat(balanceB);
+      const gasFeeCost = 0.001; // Gas fee per transaction
+      const minTransferAmount = 0.00001; // Minimum transfer amount on both blockchains
+      const actualTransferAmount = Math.max(transferAmountNum, minTransferAmount);
+      const totalCostPerTx = actualTransferAmount + gasFeeCost;
       const minBalance = 0.001; // Minimum balance required for gas
 
       if (balanceANum <= minBalance && balanceBNum <= minBalance) {
@@ -144,8 +148,8 @@ export class TransferService {
       let toWallet = isAtoB ? walletB : walletA;
       let fromBalance = isAtoB ? balanceANum : balanceBNum;
 
-      // Check if current direction wallet has insufficient funds - switch direction
-      if (fromBalance < transferAmountNum + minBalance) {
+      // Check if current direction wallet has insufficient funds for total transaction cost
+      if (fromBalance < totalCostPerTx) {
         const oldDirection = config.nextTransferDirection;
         isAtoB = !isAtoB;
         fromWallet = isAtoB ? walletA : walletB;
@@ -217,18 +221,27 @@ export class TransferService {
             walletService.getBalance(walletB.address)
           ]);
           
-          // Smart calculation: remaining transactions based on both wallets
+          // Comprehensive calculation with all factors
           const balanceANum = parseFloat(currentBalanceA);
           const balanceBNum = parseFloat(currentBalanceB);
-          const minGas = 0.001;
+          const gasFeeCost = 0.001; // Gas fee per transaction
+          const minTransferAmount = 0.00001; // Minimum transfer amount on both blockchains
+          const userTransferAmount = Math.max(transferAmountNum, minTransferAmount); // Ensure minimum is respected
           
-          // Calculate how many A→B and B→A transfers are possible
-          const remainingAtoB = Math.max(0, Math.floor((balanceANum - minGas) / transferAmountNum));
-          const remainingBtoA = Math.max(0, Math.floor((balanceBNum - minGas) / transferAmountNum));
-          const totalRemaining = remainingAtoB + remainingBtoA;
+          // Calculate total cost per transaction (transfer amount + gas fee)
+          const totalCostPerTx = userTransferAmount + gasFeeCost;
           
-          // Use total for smarter estimation
-          const remainingTransactions = Math.max(0, totalRemaining);
+          // Calculate remaining transactions from each wallet
+          const remainingAtoB = Math.max(0, Math.floor(balanceANum / totalCostPerTx));
+          const remainingBtoA = Math.max(0, Math.floor(balanceBNum / totalCostPerTx));
+          
+          // Total possible transactions considering both directions
+          const totalRemainingTransactions = remainingAtoB + remainingBtoA;
+          
+          // Conservative estimate ensuring we never run out of gas
+          const safeRemainingTransactions = Math.max(0, Math.floor(totalRemainingTransactions * 0.95)); // 5% safety margin
+          
+          const remainingTransactions = safeRemainingTransactions;
           
           // Get the actual transaction from database to get blockchain hash
           const transaction = await storage.getTransaction(result.transactionId);
