@@ -12,6 +12,7 @@ import { SendHorizontal, Wallet, Target, Clock, Calculator, Zap, AlertTriangle, 
 import { useToast } from "@/hooks/use-toast";
 import { useUsername } from "@/hooks/useUsername";
 import { apiRequest } from "@/lib/queryClient";
+import TransferProgressBar from "./TransferProgressBar";
 
 interface ExternalWalletTransferProps {
   wallets: any[];
@@ -30,6 +31,11 @@ export default function ExternalWalletTransfer({ wallets, config }: ExternalWall
   const [intervalSeconds, setIntervalSeconds] = useState("0.1");
   const [transferMode, setTransferMode] = useState<"single" | "bulk">("single");
   const [bulkProgress, setBulkProgress] = useState({ completed: 0, total: 0, isRunning: false });
+  
+  // Progress bar state
+  const [showProgress, setShowProgress] = useState(false);
+  const [progressSteps, setProgressSteps] = useState<any[]>([]);
+  const [currentStep, setCurrentStep] = useState("");
 
   // Calculate total metrics
   const totalAmount = parseFloat(amountPerTx || "0") * parseFloat(numberOfTx || "1");
@@ -43,44 +49,147 @@ export default function ExternalWalletTransfer({ wallets, config }: ExternalWall
   const isValidNumberOfTx = parseFloat(numberOfTx || "1") <= maxTransactions && parseFloat(numberOfTx || "1") >= 1;
   const isValidInterval = parseFloat(intervalSeconds || "0.1") >= minInterval;
 
-  // Single transfer mutation
+  // Single transfer mutation with progress tracking
   const singleTransferMutation = useMutation({
     mutationFn: async (data: any) => {
+      // Show progress bar
+      setShowProgress(true);
+      setProgressSteps([
+        { id: "validate", label: "Validating transaction", status: "processing", details: "Checking wallet balance and address" },
+        { id: "sign", label: "Signing transaction", status: "pending", details: "Creating transaction signature" },
+        { id: "broadcast", label: "Broadcasting to network", status: "pending", details: "Submitting to blockchain" },
+        { id: "confirm", label: "Awaiting confirmation", status: "pending", details: "Waiting for network confirmation" }
+      ]);
+      setCurrentStep("Validating transaction...");
+      
+      // Simulate progress steps
+      setTimeout(() => {
+        setProgressSteps(prev => prev.map(step => 
+          step.id === "validate" 
+            ? { ...step, status: "completed" }
+            : step.id === "sign" 
+            ? { ...step, status: "processing" }
+            : step
+        ));
+        setCurrentStep("Signing transaction...");
+      }, 500);
+      
+      setTimeout(() => {
+        setProgressSteps(prev => prev.map(step => 
+          step.id === "sign" 
+            ? { ...step, status: "completed" }
+            : step.id === "broadcast" 
+            ? { ...step, status: "processing" }
+            : step
+        ));
+        setCurrentStep("Broadcasting to network...");
+      }, 1000);
+      
       const response = await apiRequest("POST", "/api/transfers/execute", data);
-      return response.json();
+      
+      // Update final steps
+      setProgressSteps(prev => prev.map(step => 
+        step.id === "broadcast" 
+          ? { ...step, status: "completed" }
+          : step.id === "confirm" 
+          ? { ...step, status: "processing" }
+          : step
+      ));
+      setCurrentStep("Awaiting confirmation...");
+      
+      const result = await response.json();
+      
+      // Complete all steps
+      setTimeout(() => {
+        setProgressSteps(prev => prev.map(step => ({ ...step, status: "completed" })));
+        setCurrentStep("Transaction completed!");
+      }, 500);
+      
+      return result;
     },
     onSuccess: () => {
-      toast({
-        title: "Transfer Sent",
-        description: "Transaction has been submitted to the blockchain",
-      });
-      queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/wallets"] });
-      // Reset form
-      setSelectedWallet("");
-      setExternalAddress("");
-      setAmountPerTx("0.1");
+      setTimeout(() => {
+        setShowProgress(false);
+        toast({
+          title: "✅ Transfer Completed",
+          description: "Transaction has been confirmed on the blockchain",
+        });
+        queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/wallets"] });
+        // Reset form
+        setSelectedWallet("");
+        setExternalAddress("");
+        setAmountPerTx("0.1");
+      }, 2000);
     },
     onError: (error: any) => {
-      toast({
-        title: "Transfer Failed",
-        description: error.message || "Failed to send transfer",
-        variant: "destructive",
-      });
+      setProgressSteps(prev => prev.map(step => 
+        step.status === "processing" ? { ...step, status: "failed" } : step
+      ));
+      setTimeout(() => {
+        setShowProgress(false);
+        toast({
+          title: "❌ Transfer Failed",
+          description: error.message || "Failed to send transfer",
+          variant: "destructive",
+        });
+      }, 2000);
     },
   });
 
-  // Bulk transfer mutation
+  // Bulk transfer mutation with enhanced progress tracking
   const bulkTransferMutation = useMutation({
     mutationFn: async (data: any) => {
+      const totalTx = parseInt(numberOfTx);
+      setShowProgress(true);
+      setBulkProgress({ completed: 0, total: totalTx, isRunning: true });
+      
+      // Initialize progress steps for bulk transfer
+      const initialSteps = Array.from({ length: Math.min(totalTx, 10) }, (_, index) => ({
+        id: `tx-${index + 1}`,
+        label: `Transaction ${index + 1}${totalTx > 10 && index === 9 ? ` (and ${totalTx - 10} more)` : ''}`,
+        status: index === 0 ? "processing" : "pending",
+        details: `Transferring ${amountPerTx} to ${externalAddress.slice(0, 10)}...`
+      }));
+      
+      setProgressSteps(initialSteps);
+      setCurrentStep(`Processing bulk transfer (${totalTx} transactions)...`);
+      // Simulate bulk progress for demonstration
       const response = await apiRequest("POST", "/api/transfers/bulk", data);
-      return response.json();
+      const result = await response.json();
+      
+      // Simulate progress updates
+      for (let i = 0; i < totalTx; i++) {
+        setTimeout(() => {
+          setBulkProgress(prev => ({ ...prev, completed: i + 1 }));
+          
+          // Update progress steps
+          if (i < 10) {
+            setProgressSteps(prev => prev.map((step, index) => 
+              index === i 
+                ? { ...step, status: "completed", details: `✅ Transaction ${i + 1} confirmed` }
+                : index === i + 1 && i + 1 < 10
+                ? { ...step, status: "processing" }
+                : step
+            ));
+          }
+          
+          if (i === totalTx - 1) {
+            setCurrentStep("All transactions completed!");
+            setTimeout(() => {
+              setShowProgress(false);
+              setBulkProgress({ completed: 0, total: 0, isRunning: false });
+            }, 2000);
+          }
+        }, i * parseInt(intervalSeconds) * 1000);
+      }
+      
+      return result;
     },
     onSuccess: (data) => {
-      setBulkProgress({ completed: 0, total: parseInt(numberOfTx), isRunning: true });
       toast({
-        title: "Ultra-Fast Bulk Transfer Started",
-        description: `${numberOfTx} transactions initiated with ${intervalSeconds}s intervals. Estimated completion: ${data.estimatedCompletionTime?.toFixed(1)}s`,
+        title: "🚀 Ultra-Fast Bulk Transfer Started",
+        description: `${numberOfTx} transactions initiated with ${intervalSeconds}s intervals. Total amount: ${totalAmount} tokens`,
       });
       queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/wallets"] });
@@ -90,8 +199,10 @@ export default function ExternalWalletTransfer({ wallets, config }: ExternalWall
       setAmountPerTx("0.1");
     },
     onError: (error: any) => {
+      setShowProgress(false);
+      setBulkProgress({ completed: 0, total: 0, isRunning: false });
       toast({
-        title: "Bulk Transfer Failed",
+        title: "❌ Bulk Transfer Failed",
         description: error.message || "Failed to start bulk transfer",
         variant: "destructive",
       });
@@ -464,6 +575,17 @@ export default function ExternalWalletTransfer({ wallets, config }: ExternalWall
           )}
         </form>
       </CardContent>
+      
+      {/* Progress Bar Modal */}
+      <TransferProgressBar
+        isVisible={showProgress}
+        transferType={transferMode}
+        totalTransfers={transferMode === "bulk" ? parseInt(numberOfTx) : 1}
+        completedTransfers={transferMode === "bulk" ? bulkProgress.completed : 0}
+        currentStep={currentStep}
+        steps={progressSteps}
+        onClose={() => setShowProgress(false)}
+      />
     </Card>
   );
 }

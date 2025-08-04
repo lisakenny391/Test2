@@ -17,6 +17,7 @@ import RemainingTransactionsDisplay from "@/components/RemainingTransactionsDisp
 import ExternalWalletTransfer from "@/components/ExternalWalletTransfer";
 import InternalNotificationSystem from "@/components/InternalNotificationSystem";
 import ConcurrentTransferMonitor from "@/components/ConcurrentTransferMonitor";
+import EnhancedTransactionNotification from "@/components/EnhancedTransactionNotification";
 import { web3Service } from "@/lib/web3";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,9 @@ export default function Dashboard() {
     walletId: null,
     walletName: null,
   });
+  
+  // Enhanced notification system
+  const [notifications, setNotifications] = useState<any[]>([]);
 
   const handleShowPrivateKey = (walletId: string, walletName: string) => {
     setPrivateKeyModal({
