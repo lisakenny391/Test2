@@ -893,7 +893,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const estimatedGas = 0.001 * parseInt(numberOfTransactions);
       const totalCost = totalAmount + estimatedGas;
       
-      const currentBalance = parseFloat(fromWallet.balance);
+      const currentBalance = parseFloat(fromWallet.balance || "0");
       if (currentBalance < totalCost) {
         return res.status(400).json({ 
           message: "Insufficient balance",

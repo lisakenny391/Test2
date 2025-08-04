@@ -43,8 +43,8 @@ export default function RealTimeStatusDashboard() {
       const response = await apiRequest("GET", "/api/transactions/default_user");
       return response.json();
     },
-    refetchInterval: 500, // 0.5 second updates for real-time status
-    staleTime: 100
+    refetchInterval: 1000, // Reduce to 1 second for stability
+    staleTime: 500
   });
 
   const { data: transferStatus } = useQuery({
@@ -53,8 +53,8 @@ export default function RealTimeStatusDashboard() {
       const response = await apiRequest("GET", "/api/transfers/status");
       return response.json();
     },
-    refetchInterval: 500,
-    staleTime: 100
+    refetchInterval: 1000,
+    staleTime: 500
   });
 
   // Calculate real-time statistics

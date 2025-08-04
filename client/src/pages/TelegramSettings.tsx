@@ -26,7 +26,8 @@ export default function TelegramSettings() {
   const { data: telegramSettings, isLoading } = useQuery({
     queryKey: ["telegram", "settings"],
     queryFn: async () => {
-      return await apiRequest("/api/telegram/settings");
+      const response = await apiRequest("GET", "/api/telegram/settings");
+      return await response.json();
     },
   });
 
@@ -45,10 +46,8 @@ export default function TelegramSettings() {
 
   const saveSettingsMutation = useMutation({
     mutationFn: async (newSettings: typeof settings) => {
-      return await apiRequest("/api/telegram/settings", {
-        method: "POST",
-        body: newSettings,
-      });
+      const response = await apiRequest("POST", "/api/telegram/settings", newSettings);
+      return await response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["telegram", "settings"] });
@@ -68,9 +67,8 @@ export default function TelegramSettings() {
 
   const testConnectionMutation = useMutation({
     mutationFn: async () => {
-      return await apiRequest("/api/telegram/test", {
-        method: "POST",
-      });
+      const response = await apiRequest("POST", "/api/telegram/test", {});
+      return await response.json();
     },
     onSuccess: (data) => {
       if (data.success) {
