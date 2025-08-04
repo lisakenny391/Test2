@@ -194,14 +194,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Additional validation: ensure private keys can create valid wallets
       try {
-        const testWalletA = new (await import("ethers")).ethers.Wallet(privateKeyA);
-        const testWalletB = new (await import("ethers")).ethers.Wallet(privateKeyB);
+        const { ethers } = await import("ethers");
+        
+        // Simple validation before creating wallets
+        const cleanKeyA = privateKeyA.startsWith('0x') ? privateKeyA.slice(2) : privateKeyA;
+        const cleanKeyB = privateKeyB.startsWith('0x') ? privateKeyB.slice(2) : privateKeyB;
+        
+        if (cleanKeyA.length !== 64 || cleanKeyB.length !== 64) {
+          return res.status(400).json({ 
+            message: "Invalid private key length",
+            hint: "Private keys must be exactly 64 hexadecimal characters"
+          });
+        }
+        
+        if (!/^[0-9a-fA-F]+$/.test(cleanKeyA) || !/^[0-9a-fA-F]+$/.test(cleanKeyB)) {
+          return res.status(400).json({ 
+            message: "Invalid private key format",
+            hint: "Private keys must contain only hexadecimal characters (0-9, a-f, A-F)"
+          });
+        }
+        
+        const testWalletA = new ethers.Wallet(privateKeyA);
+        const testWalletB = new ethers.Wallet(privateKeyB);
         
         // Note: Both private keys can be the same since blockchains are Ethereum-compatible
         // This allows users to use the same wallet on both networks if desired
 
         // Additional security check: Ensure both addresses are valid
-        const { ethers } = await import("ethers");
         if (!ethers.isAddress(testWalletA.address) || !ethers.isAddress(testWalletB.address)) {
           return res.status(400).json({ 
             message: "Private keys generate invalid wallet addresses",
@@ -212,8 +231,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } catch (walletError: any) {
         return res.status(400).json({ 
           message: "Failed to create wallets from private keys",
-          details: walletError.message,
-          hint: "Verify your private keys are in the correct format"
+          details: walletError.message || "Invalid private key format",
+          hint: "Verify your private keys are in the correct format (64 hexadecimal characters)"
         });
       }
 
@@ -223,8 +242,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.deleteWallet(wallet.id);
       }
 
-      const walletA = new (await import("ethers")).ethers.Wallet(privateKeyA);
-      const walletB = new (await import("ethers")).ethers.Wallet(privateKeyB);
+      const { ethers } = await import("ethers");
+      const walletA = new ethers.Wallet(privateKeyA);
+      const walletB = new ethers.Wallet(privateKeyB);
 
       const chainId = network === "monad" ? "10143" : "50312";
 
