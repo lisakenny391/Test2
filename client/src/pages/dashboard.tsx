@@ -228,15 +228,13 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* External Wallet Transfer */}
-        {wallets && wallets.length > 0 && config && (
-          <div className="mt-8">
-            <ExternalWalletTransfer 
-              wallets={wallets} 
-              config={config} 
-            />
-          </div>
-        )}
+        {/* External Wallet Transfer - Always visible */}
+        <div className="mt-8">
+          <ExternalWalletTransfer 
+            wallets={wallets || []} 
+            config={config} 
+          />
+        </div>
       </div>
 
       <PrivateKeyModal 

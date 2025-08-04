@@ -857,6 +857,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Single transfer to external wallet endpoint
+  app.post("/api/transfers/execute", async (req, res) => {
+    try {
+      const { username, fromWalletId, toAddress, amount } = req.body;
+
+      if (!username || !fromWalletId || !toAddress || !amount) {
+        return res.status(400).json({ message: "All fields are required" });
+      }
+
+      let user = await storage.getUserByUsername(username);
+      if (!user) {
+        user = await storage.createUser({ username });
+      }
+
+      const fromWallet = await storage.getWallet(fromWalletId);
+      if (!fromWallet) {
+        return res.status(404).json({ message: "Source wallet not found" });
+      }
+
+      // Validate address format
+      if (!walletService.validateAddress(toAddress)) {
+        return res.status(400).json({ message: "Invalid external wallet address" });
+      }
+
+      // Execute single transfer
+      const result = await transferService.executeTransfer(
+        fromWalletId,
+        toAddress,
+        amount.toString(),
+        false
+      );
+
+      if (result.success) {
+        await globalTelegramService.notifyTransferSuccess(
+          user.username,
+          fromWallet.name,
+          toAddress,
+          parseFloat(amount),
+          fromWallet.network,
+          result.transactionId || "",
+          "EXTERNAL"
+        );
+        
+        res.json({ 
+          success: true, 
+          message: "Transfer sent successfully",
+          transactionId: result.transactionId
+        });
+      } else {
+        res.status(400).json({ 
+          success: false, 
+          error: result.error 
+        });
+      }
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   // Bulk transfer endpoint for external wallets with ultra-fast execution
   app.post("/api/transfers/bulk", async (req, res) => {
     try {

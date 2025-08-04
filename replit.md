@@ -58,7 +58,18 @@ Default network: User switches between Monad and Somnia testnets as needed
 
 # Recent Changes (August 2025)
 
-## Complete Telegram Notification Enhancement (Latest - August 3, 2025)
+## External Wallet Transfer Implementation (Latest - August 4, 2025)
+- **Complete External Wallet Transfer System**: Implemented comprehensive external wallet transfer functionality
+- **Single and Bulk Transfer Modes**: Users can now send tokens to any external wallet address with two modes:
+  - Single Transfer: Direct one-time transfers to external addresses
+  - Bulk Transfer: Multiple transactions with customizable intervals (0.1s minimum)
+- **Dynamic UI Components**: Transfer mode selection with conditional form fields based on selected mode
+- **Real-time Validation**: Balance checks, address validation, and comprehensive error handling
+- **Always Visible Component**: External transfer interface is always available, with helpful messages when no wallets exist
+- **Enhanced API Endpoints**: Added `/api/transfers/execute` for single transfers alongside existing bulk transfer endpoint
+- **Telegram Integration**: External transfers trigger specialized Telegram notifications with transaction details
+
+## Complete Telegram Notification Enhancement (August 3, 2025)
 - **Enhanced Telegram Notifications**: Fixed notification system to show real blockchain transaction hashes instead of internal database UUIDs
 - **Added Explorer Links**: Telegram notifications now include clickable links to blockchain explorers (Monad/Somnia specific)
 - **Wallet Address Display**: Added shortened wallet addresses for transaction verification in notifications
