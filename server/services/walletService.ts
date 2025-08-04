@@ -331,7 +331,7 @@ export class WalletService {
     
     for (let attempt = 0; attempt < maxRetries; attempt++) {
       try {
-        // Use circuit breaker pattern for failed providers
+            // Individual RPC calls to avoid batch request limits
         const balance = await Promise.race([
           this.provider.getBalance(address),
           new Promise<bigint>((_, reject) => 
@@ -425,11 +425,11 @@ export class WalletService {
         nonce: nonce, // Use fresh nonce
       });
 
-      // Wait for transaction confirmation with enhanced error handling
+      // Ultra-fast transaction confirmation with 5-second timeout
       const receipt = await Promise.race([
         tx.wait(1), // Wait for 1 confirmation
         new Promise((_, reject) => 
-          setTimeout(() => reject(new Error('Transaction confirmation timeout after 60 seconds')), 60000)
+          setTimeout(() => reject(new Error('Transaction confirmation timeout after 5 seconds')), 5000)
         )
       ]) as any;
       

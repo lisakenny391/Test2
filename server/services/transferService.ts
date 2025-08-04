@@ -333,7 +333,12 @@ export class TransferService {
         };
       }
 
-      // Create pending transaction record with comprehensive validation
+      // Determine if this is an external transaction
+      const isExternalTransaction = !toWallet;
+      const transactionType = isExternalTransaction ? "external" : "internal";
+      const transactionDirection = isExternalTransaction ? "EXTERNAL" : direction;
+
+      // Create pending transaction record with proper classification
       const transaction = await storage.createTransaction({
         fromAddress: fromWallet.address,
         toAddress,
@@ -341,9 +346,9 @@ export class TransferService {
         network: fromWallet.network,
         chainId: fromWallet.chainId,
         status: "pending",
-        direction,
+        direction: transactionDirection,
         isAutomatic,
-        transactionType: "internal",
+        transactionType: transactionType,
         transactionHash: null,
         errorMessage: null,
         gasUsed: null,
@@ -372,7 +377,7 @@ export class TransferService {
           await new Promise(resolve => setTimeout(resolve, 2000));
           
           // Verify transaction actually exists on blockchain
-          const txReceipt = await walletService.getTransactionReceipt(finalHash);
+          const txReceipt = await walletService.getTransactionReceipt(finalHash!);
           if (!txReceipt) {
             await storage.updateTransaction(transaction.id, {
               status: "failed",
@@ -403,12 +408,22 @@ export class TransferService {
           await this.logSystem("info", `Transaction retried successfully due to nonce conflict: ${result.hash}`);
         }
 
-        // Send Telegram notification for external transfers
-        if (toAddress && !toAddress.includes("Wallet")) {
+        // Enhanced Telegram notification for external transfers
+        if (isExternalTransaction) {
           try {
-            await this.sendExternalTransferNotification(transaction, fromWallet, result);
+            const { telegramService } = await import('./telegramService');
+            const users = await storage.getUsers();
+            const user = users.find(u => u.id === fromWallet.userId);
+            if (user) {
+              // Get updated transaction with success status
+              const updatedTransaction = await storage.getTransaction(transaction.id);
+              if (updatedTransaction) {
+                await telegramService.notifyTransaction(user.id, updatedTransaction);
+                console.log(`External transfer notification sent for transaction ${transaction.id}`);
+              }
+            }
           } catch (error) {
-            console.log("Telegram notification failed:", error);
+            console.error("Telegram notification failed:", error);
           }
         }
 

@@ -319,6 +319,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Enhanced external transactions endpoint - THIS WAS MISSING!
+  app.get("/api/transactions/:username/external", async (req, res) => {
+    try {
+      const { username } = req.params;
+      
+      // Use enhanced external transaction service
+      const { externalTransactionService } = await import('./services/externalTransactionService');
+      const externalTransactions = await externalTransactionService.getExternalTransactionHistory(username);
+      
+      res.json(externalTransactions);
+    } catch (error: any) {
+      console.error("External transactions API error:", error);
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   // Enhanced bulk external transfer route with ultra-fast performance
   app.post("/api/transfers/bulk", async (req, res) => {
     try {
@@ -918,89 +934,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Single transfer to external wallet endpoint
+  // Ultra-fast external transfer endpoint with professional features
   app.post("/api/transfers/execute", async (req, res) => {
     try {
       const { username, fromWalletId, toAddress, amount } = req.body;
 
       if (!username || !fromWalletId || !toAddress || !amount) {
-        return res.status(400).json({ message: "All fields are required" });
-      }
-
-      let user = await storage.getUserByUsername(username);
-      if (!user) {
-        user = await storage.createUser({ username });
-      }
-
-      const fromWallet = await storage.getWallet(fromWalletId);
-      if (!fromWallet) {
-        return res.status(404).json({ message: "Source wallet not found" });
-      }
-
-      // Validate address format
-      if (!walletService.validateAddress(toAddress)) {
-        return res.status(400).json({ message: "Invalid external wallet address" });
-      }
-
-      // Enhanced validation before executing transfer
-      const { bulkTransferValidator } = await import('./services/bulkTransferValidator');
-      const validation = await bulkTransferValidator.validateSingleTransfer(
-        fromWalletId,
-        toAddress,
-        amount.toString()
-      );
-
-      if (!validation.isValid) {
         return res.status(400).json({ 
-          success: false, 
-          error: validation.error,
-          estimatedCosts: validation.estimatedCosts
+          success: false,
+          error: "Missing required fields: username, fromWalletId, toAddress, amount" 
         });
       }
 
-      // Execute single transfer with enhanced validation
-      const result = await transferService.executeTransfer(
+      console.log(`🚀 External transfer request: ${amount} from wallet ${fromWalletId} to ${toAddress}`);
+
+      // Use enhanced external transaction service
+      const { externalTransactionService } = await import('./services/externalTransactionService');
+      const result = await externalTransactionService.executeExternalTransfer(
         fromWalletId,
         toAddress,
         amount.toString(),
-        false
+        username
       );
 
-      if (result.success && result.transactionId) {
-        // Wait for transaction confirmation before showing success
-        let attempts = 0;
-        let transaction = null;
-        
-        while (attempts < 10 && (!transaction || transaction.status !== "success")) {
-          await new Promise(resolve => setTimeout(resolve, 1000));
-          transaction = await storage.getTransaction(result.transactionId);
-          attempts++;
-        }
-        
-        if (transaction && transaction.status === "success") {
-          // Enhanced Telegram notification with proper validation
-          const { telegramService } = await import('./services/telegramService');
-          await telegramService.notifyTransaction(user.id, transaction);
-        } else {
-          return res.status(400).json({ 
-            success: false, 
-            error: "Transaction validation failed - transaction not confirmed" 
-          });
-        }
-        
-        res.json({ 
-          success: true, 
-          message: "Transfer sent successfully",
-          transactionId: result.transactionId
+      if (result.success) {
+        res.json({
+          success: true,
+          message: "✅ External transfer completed successfully",
+          transactionId: result.transactionId,
+          transactionHash: result.transactionHash,
+          details: result.details
         });
       } else {
-        res.status(400).json({ 
-          success: false, 
-          error: result.error 
+        res.status(400).json({
+          success: false,
+          error: result.error
         });
       }
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      console.error("External transfer API error:", error);
+      res.status(500).json({ 
+        success: false,
+        error: `External transfer failed: ${error.message}` 
+      });
     }
   });
 
