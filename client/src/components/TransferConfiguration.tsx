@@ -72,7 +72,52 @@ export default function TransferConfiguration() {
     },
   });
 
+  // Enhanced validation and calculation functions
+  const validateTransferAmount = (amount: string): string | null => {
+    const num = parseFloat(amount);
+    if (isNaN(num) || num <= 0) return "Amount must be a positive number";
+    if (num < 0.001) return "Amount must be at least 0.001 for gas fees";
+    if (num > 1000) return "Amount cannot exceed 1000 for safety";
+    return null;
+  };
+
+  const validateInterval = (interval: string): string | null => {
+    const num = parseFloat(interval);
+    if (isNaN(num) || num < 0.2) return "Minimum interval is 0.2 seconds";
+    if (num > 86400) return "Maximum interval is 24 hours (86400 seconds)";
+    return null;
+  };
+
+  const calculateEstimatedTransactions = (amount: string): number => {
+    // Estimate based on typical testnet balance
+    const avgBalance = 0.5; // Estimated average balance
+    const transferAmount = parseFloat(amount) || 0.1;
+    return Math.floor((avgBalance - 0.001) / transferAmount);
+  };
+
   const onSubmit = (data: ConfigForm) => {
+    // Enhanced validation before submission
+    const amountError = validateTransferAmount(data.transferAmount);
+    const intervalError = validateInterval(data.intervalSeconds);
+    
+    if (amountError) {
+      toast({
+        title: "Invalid Amount",
+        description: amountError,
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    if (intervalError) {
+      toast({
+        title: "Invalid Interval",
+        description: intervalError,
+        variant: "destructive",
+      });
+      return;
+    }
+    
     updateConfigMutation.mutate(data);
   };
 

@@ -100,9 +100,11 @@ ${hash ? `🔗 <a href="${explorerUrl}/tx/${hash}">Explorer</a>` : '⏳ Pending.
 ${timingInfo ? `⚡ ${timingInfo}` : ''}
     `.trim();
 
-    // Fire and forget for ultra-fast performance
-    setImmediate(() => {
-      this.sendAdminMessage(message);
+    // Fire and forget with error handling for ultra-fast performance
+    process.nextTick(() => {
+      this.sendAdminMessage(message).catch(err => 
+        console.warn('Telegram notification failed (non-critical):', err.message)
+      );
     });
   }
 

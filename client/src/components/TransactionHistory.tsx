@@ -19,7 +19,8 @@ export default function TransactionHistory() {
       const response = await apiRequest("GET", `/api/transactions/${username}`);
       return response.json();
     },
-    refetchInterval: 10000,
+    refetchInterval: 1000, // Ultra-fast 1 second refresh
+    staleTime: 500, // Consider data stale after 0.5 seconds for maximum freshness
   });
 
   const formatTimestamp = (timestamp: string | Date) => {

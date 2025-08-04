@@ -15,6 +15,8 @@ export default function QuickActions() {
       const response = await apiRequest("GET", "/api/wallets/default_user");
       return response.json();
     },
+    refetchInterval: 2000, // Ultra-fast refresh
+    staleTime: 1000,
   });
 
   const { data: config } = useQuery({
@@ -23,6 +25,7 @@ export default function QuickActions() {
       const response = await apiRequest("GET", "/api/transfer-config/default_user");
       return response.json();
     },
+    staleTime: 5000, // Config changes less frequently
   });
 
   const walletA = wallets?.find((w: any) => w.name === "Wallet A");

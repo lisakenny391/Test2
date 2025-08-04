@@ -14,7 +14,8 @@ export default function SystemLogs() {
       const response = await apiRequest("GET", `/api/system-logs/${username}`);
       return response.json();
     },
-    refetchInterval: 5000,
+    refetchInterval: 2000, // Ultra-fast 2 second refresh for real-time logs
+    staleTime: 1000, // Consider logs stale after 1 second for maximum freshness
   });
 
   const formatTimestamp = (timestamp: string | Date) => {

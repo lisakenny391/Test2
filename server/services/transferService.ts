@@ -115,9 +115,11 @@ export class TransferService {
         return;
       }
 
-      // Quick balance check without full update for speed
-      const balanceA = await walletService.getBalance(walletA.address);
-      const balanceB = await walletService.getBalance(walletB.address);
+      // Ultra-fast cached balance check for maximum speed
+      const [balanceA, balanceB] = await Promise.all([
+        walletService.getBalance(walletA.address),
+        walletService.getBalance(walletB.address)
+      ]);
 
       // Check if both wallets have insufficient funds
       const transferAmountNum = parseFloat(config.transferAmount);
@@ -209,13 +211,24 @@ export class TransferService {
           const allTransactions = await storage.getTransactions(config.userId!);
           const transactionNumber = allTransactions.length;
           
-          // Get current balances after transaction
-          const currentBalanceA = await walletService.getBalance(walletA.address);
-          const currentBalanceB = await walletService.getBalance(walletB.address);
+          // Get current balances after transaction - parallel for speed
+          const [currentBalanceA, currentBalanceB] = await Promise.all([
+            walletService.getBalance(walletA.address),
+            walletService.getBalance(walletB.address)
+          ]);
           
-          // Calculate remaining transactions based on smallest balance
-          const minBalance = Math.min(parseFloat(currentBalanceA), parseFloat(currentBalanceB));
-          const remainingTransactions = Math.floor((minBalance - 0.001) / transferAmountNum);
+          // Smart calculation: remaining transactions based on both wallets
+          const balanceANum = parseFloat(currentBalanceA);
+          const balanceBNum = parseFloat(currentBalanceB);
+          const minGas = 0.001;
+          
+          // Calculate how many A→B and B→A transfers are possible
+          const remainingAtoB = Math.max(0, Math.floor((balanceANum - minGas) / transferAmountNum));
+          const remainingBtoA = Math.max(0, Math.floor((balanceBNum - minGas) / transferAmountNum));
+          const totalRemaining = remainingAtoB + remainingBtoA;
+          
+          // Use total for smarter estimation
+          const remainingTransactions = Math.max(0, totalRemaining);
           
           // Get the actual transaction from database to get blockchain hash
           const transaction = await storage.getTransaction(result.transactionId);

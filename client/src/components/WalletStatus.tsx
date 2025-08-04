@@ -23,7 +23,8 @@ export default function WalletStatus({ onShowPrivateKey }: WalletStatusProps) {
       const response = await apiRequest("GET", `/api/wallets/${username}`);
       return response.json();
     },
-    refetchInterval: 10000,
+    refetchInterval: 2000, // Ultra-fast 2 second refresh for balance updates
+    staleTime: 1000, // Consider data stale after 1 second
   });
 
   const walletArray = Array.isArray(wallets) ? wallets : [];

@@ -61,7 +61,8 @@ export default function Dashboard() {
 
   const { data: transferStatus } = useQuery({
     queryKey: ["/api/transfers/status"],
-    refetchInterval: 5000,
+    refetchInterval: 1000, // Ultra-fast 1 second refresh for status updates
+    staleTime: 500, // Consider data stale after 0.5 seconds
   });
 
   const handleEmergencyStop = async () => {

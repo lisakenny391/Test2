@@ -76,6 +76,8 @@ export class WalletService {
       this.currentNetwork = networkKey;
       this.currentRpcIndex = 0;
       this.provider = this.createProvider();
+      // Clear cache when switching networks for accuracy
+      this.clearBalanceCache();
     }
   }
 
@@ -123,15 +125,44 @@ export class WalletService {
     return bytes.toString(CryptoJS.enc.Utf8);
   }
 
+  private balanceCache = new Map<string, { balance: string; timestamp: number }>();
+  private readonly CACHE_DURATION = 1200; // 1.2 seconds cache for maximum freshness with ultra-fast responses
+  private cacheCleanupTimer?: NodeJS.Timeout;
+
   async getBalance(address: string): Promise<string> {
     try {
+      // Check cache first for ultra-fast response
+      const cacheKey = `${address}-${this.currentNetwork}`;
+      const cached = this.balanceCache.get(cacheKey);
+      const now = Date.now();
+      
+      if (cached && (now - cached.timestamp) < this.CACHE_DURATION) {
+        return cached.balance;
+      }
+
       console.log(`Getting balance for ${address} on ${this.currentNetwork} network...`);
       const balance = await this.provider.getBalance(address);
       const formattedBalance = ethers.formatEther(balance);
       console.log(`Raw balance: ${balance.toString()}, Formatted: ${formattedBalance}`);
+      
+      // Cache the result for ultra-fast subsequent calls
+      this.balanceCache.set(cacheKey, { balance: formattedBalance, timestamp: now });
+      
+      // Auto-cleanup old cache entries for memory efficiency
+      this.scheduleCleanup();
+      
       return formattedBalance;
     } catch (error) {
       console.error(`Error getting balance for ${address}:`, error);
+      
+      // Return cached value if available during errors for better UX
+      const cacheKey = `${address}-${this.currentNetwork}`;
+      const cached = this.balanceCache.get(cacheKey);
+      if (cached) {
+        console.log(`Using cached balance during error: ${cached.balance}`);
+        return cached.balance;
+      }
+      
       return "0";
     }
   }
@@ -215,6 +246,33 @@ export class WalletService {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  private scheduleCleanup(): void {
+    if (this.cacheCleanupTimer) return;
+    
+    this.cacheCleanupTimer = setTimeout(() => {
+      const now = Date.now();
+      const keysToDelete: string[] = [];
+      
+      this.balanceCache.forEach((entry, key) => {
+        if ((now - entry.timestamp) > this.CACHE_DURATION * 2) {
+          keysToDelete.push(key);
+        }
+      });
+      
+      keysToDelete.forEach(key => this.balanceCache.delete(key));
+      this.cacheCleanupTimer = undefined;
+    }, this.CACHE_DURATION * 3);
+  }
+
+  // Method to clear cache when switching networks for accuracy
+  clearBalanceCache(): void {
+    this.balanceCache.clear();
+    if (this.cacheCleanupTimer) {
+      clearTimeout(this.cacheCleanupTimer);
+      this.cacheCleanupTimer = undefined;
     }
   }
 }
