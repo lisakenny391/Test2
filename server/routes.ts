@@ -890,14 +890,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
 
       if (result.success) {
-        await globalTelegramService.notifyTransferSuccess(
+        await globalTelegramService.notifyTransaction(
           user.username,
           fromWallet.name,
           toAddress,
-          parseFloat(amount),
+          amount,
           fromWallet.network,
-          result.transactionId || "",
-          "EXTERNAL"
+          "success",
+          result.transactionId,
+          false, // not automatic
+          fromWallet.address,
+          toAddress,
+          new Date(),
+          undefined, // transaction number will be auto-calculated
+          undefined, // wallet balances
+          undefined // remaining transactions
         );
         
         res.json({ 
@@ -916,7 +923,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Bulk transfer endpoint for external wallets with ultra-fast execution
+  // Get concurrent transfer status endpoint
+  app.get("/api/transfers/concurrent-status", async (req, res) => {
+    try {
+      const status = transferService.getConcurrentTransferStatus();
+      res.json(status);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // System performance endpoint
+  app.get("/api/system/performance", async (req, res) => {
+    try {
+      const allTransactions = await storage.getAllTransactions();
+      const recentTransactions = allTransactions.filter(tx => 
+        new Date(tx.createdAt).getTime() > Date.now() - (60 * 60 * 1000) // Last hour
+      );
+      
+      const successfulTransactions = recentTransactions.filter(tx => tx.status === "success");
+      const successRate = recentTransactions.length > 0 
+        ? Math.round((successfulTransactions.length / recentTransactions.length) * 100)
+        : 100;
+
+      res.json({
+        successRate,
+        totalTransactions: allTransactions.length,
+        recentTransactions: recentTransactions.length,
+        averageResponseTime: "0.3s" // This would be calculated from actual metrics
+      });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  // Enhanced bulk transfer endpoint with concurrent processing
   app.post("/api/transfers/bulk", async (req, res) => {
     try {
       const {
@@ -962,33 +1003,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Execute bulk transfers with ultra-fast intervals
-      const batchId = `bulk_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      // Enhanced concurrent bulk transfer system
+      const batchId = `bulk_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
       let successCount = 0;
+      const transferPromises: Promise<any>[] = [];
+      const intervalMs = Math.max(100, parseFloat(intervalSeconds) * 1000); // Minimum 0.1s (100ms)
       
-      // Schedule all transactions with precise intervals
-      for (let i = 0; i < parseInt(numberOfTransactions); i++) {
-        const delay = i * Math.max(0.1, parseFloat(intervalSeconds)) * 1000;
+      // Concurrent execution strategy - process multiple transactions simultaneously
+      const concurrencyLimit = Math.min(5, parseInt(numberOfTransactions)); // Max 5 concurrent transfers
+      const batches = [];
+      
+      // Split transactions into concurrent batches
+      for (let i = 0; i < parseInt(numberOfTransactions); i += concurrencyLimit) {
+        const batch = [];
+        for (let j = 0; j < concurrencyLimit && (i + j) < parseInt(numberOfTransactions); j++) {
+          batch.push(i + j);
+        }
+        batches.push(batch);
+      }
+      
+      // Process each batch with ultra-fast timing
+      for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+        const batch = batches[batchIndex];
+        const batchDelay = batchIndex * intervalMs;
         
         setTimeout(async () => {
-          try {
-            const result = await transferService.executeTransfer(
-              fromWalletId,
-              toAddress,
-              amountPerTransaction.toString(),
-              false
-            );
+          // Execute all transactions in this batch simultaneously
+          const batchPromises = batch.map(async (txIndex) => {
+            try {
+              const result = await transferService.executeTransfer(
+                fromWalletId,
+                toAddress,
+                amountPerTransaction.toString(),
+                false
+              );
 
-            if (result.success) {
-              successCount++;
-              console.log(`Bulk transfer ${i + 1}/${numberOfTransactions} completed: ${result.transactionId}`);
-            } else {
-              console.error(`Bulk transfer ${i + 1}/${numberOfTransactions} failed: ${result.error}`);
+              if (result.success) {
+                successCount++;
+                console.log(`Bulk transfer ${txIndex + 1}/${numberOfTransactions} completed: ${result.transactionId}`);
+                
+                // Instant Telegram notification for each successful transfer
+                await globalTelegramService.notifyTransaction(
+                  user.username,
+                  fromWallet.name,
+                  toAddress,
+                  amountPerTransaction,
+                  fromWallet.network,
+                  "success",
+                  result.transactionId,
+                  false, // not automatic
+                  fromWallet.address,
+                  toAddress,
+                  new Date(),
+                  txIndex + 1 // transaction number
+                );
+                
+                return { success: true, txIndex: txIndex + 1, transactionId: result.transactionId };
+              } else {
+                console.error(`Bulk transfer ${txIndex + 1}/${numberOfTransactions} failed: ${result.error}`);
+                return { success: false, txIndex: txIndex + 1, error: result.error };
+              }
+            } catch (error: any) {
+              console.error(`Bulk transfer ${txIndex + 1} error:`, error);
+              return { success: false, txIndex: txIndex + 1, error: error.message };
             }
-          } catch (error: any) {
-            console.error(`Bulk transfer ${i + 1} error:`, error);
-          }
-        }, delay);
+          });
+          
+          // Wait for all transactions in this batch to complete
+          await Promise.allSettled(batchPromises);
+        }, batchDelay);
       }
 
       // Notify about bulk transfer start

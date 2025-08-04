@@ -8,6 +8,10 @@ export class TransferService {
   private transferTimer: NodeJS.Timeout | null = null;
   private isTransferInProgress = false;
   private emergencyStop = false;
+  
+  // Concurrent transaction processing capabilities
+  private concurrentTransfers: Map<string, Promise<any>> = new Map();
+  private maxConcurrentTransfers = 10;
 
   async startAutoTransfer(): Promise<boolean> {
     try {
@@ -287,7 +291,37 @@ export class TransferService {
     }
   }
 
+  // Enhanced executeTransfer with concurrent processing support
   async executeTransfer(
+    fromWalletId: string,
+    toAddress: string,
+    amount: string,
+    isAutomatic: boolean = false
+  ): Promise<{ success: boolean; transactionId?: string; error?: string }> {
+    const transferId = `transfer_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    
+    // Handle concurrent transfers
+    if (this.concurrentTransfers.size >= this.maxConcurrentTransfers) {
+      return {
+        success: false,
+        error: "Maximum concurrent transfers reached. Please wait for current transfers to complete."
+      };
+    }
+    // Register this transfer for concurrent tracking
+    const transferPromise = this.performTransfer(fromWalletId, toAddress, amount, isAutomatic);
+    this.concurrentTransfers.set(transferId, transferPromise);
+    
+    try {
+      const result = await transferPromise;
+      return result;
+    } finally {
+      // Clean up tracking
+      this.concurrentTransfers.delete(transferId);
+    }
+  }
+
+  // Separated actual transfer logic for better concurrent handling
+  private async performTransfer(
     fromWalletId: string,
     toAddress: string,
     amount: string,
@@ -342,6 +376,97 @@ export class TransferService {
       await this.logSystem("error", `Transfer execution failed: ${error.message}`);
       return { success: false, error: error.message };
     }
+  }
+
+  // Ultra-fast bulk transfer execution with concurrent processing
+  async executeBulkTransfer(
+    fromWalletId: string,
+    toAddress: string,
+    amountPerTransaction: string,
+    numberOfTransactions: number,
+    intervalSeconds: number = 0.1
+  ): Promise<{ 
+    success: boolean; 
+    batchId: string; 
+    totalTransactions: number;
+    message: string;
+  }> {
+    const batchId = `bulk_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    const intervalMs = Math.max(100, intervalSeconds * 1000); // Minimum 0.1s
+    const concurrencyLimit = Math.min(5, numberOfTransactions); // Max 5 concurrent
+    
+    // Log bulk transfer start
+    await this.logSystem("info", 
+      `Starting bulk transfer: ${numberOfTransactions} transactions, ${intervalSeconds}s interval`
+    );
+
+    // Split into batches for concurrent processing
+    const batches = [];
+    for (let i = 0; i < numberOfTransactions; i += concurrencyLimit) {
+      const batch = [];
+      for (let j = 0; j < concurrencyLimit && (i + j) < numberOfTransactions; j++) {
+        batch.push(i + j);
+      }
+      batches.push(batch);
+    }
+
+    // Process batches with ultra-fast timing
+    let totalSuccessful = 0;
+    for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+      const batch = batches[batchIndex];
+      const batchDelay = batchIndex * intervalMs;
+      
+      setTimeout(async () => {
+        const batchPromises = batch.map(async (txIndex) => {
+          try {
+            const result = await this.executeTransfer(
+              fromWalletId,
+              toAddress,
+              amountPerTransaction,
+              false
+            );
+
+            if (result.success) {
+              totalSuccessful++;
+              await this.logSystem("success", 
+                `Bulk transfer ${txIndex + 1}/${numberOfTransactions} completed: ${result.transactionId}`
+              );
+            } else {
+              await this.logSystem("error", 
+                `Bulk transfer ${txIndex + 1}/${numberOfTransactions} failed: ${result.error}`
+              );
+            }
+            
+            return result;
+          } catch (error: any) {
+            await this.logSystem("error", `Bulk transfer ${txIndex + 1} error: ${error.message}`);
+            return { success: false, error: error.message };
+          }
+        });
+        
+        await Promise.allSettled(batchPromises);
+      }, batchDelay);
+    }
+
+    return {
+      success: true,
+      batchId,
+      totalTransactions: numberOfTransactions,
+      message: `Bulk transfer initiated: ${numberOfTransactions} transactions with ${intervalSeconds}s intervals`
+    };
+  }
+
+  // Get concurrent transfer status
+  getConcurrentTransferStatus(): { 
+    active: number; 
+    maximum: number; 
+    available: number; 
+  } {
+    return {
+      active: this.concurrentTransfers.size,
+      maximum: this.maxConcurrentTransfers,
+      available: this.maxConcurrentTransfers - this.concurrentTransfers.size
+    };
   }
 
   async updateWalletBalances(): Promise<void> {
