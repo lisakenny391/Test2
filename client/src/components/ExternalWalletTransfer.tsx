@@ -585,6 +585,15 @@ export default function ExternalWalletTransfer({ wallets, config }: ExternalWall
         currentStep={currentStep}
         steps={progressSteps}
         onClose={() => setShowProgress(false)}
+        transferDetails={{
+          fromWallet: wallets.find(w => w.id === selectedWallet)?.name || "Unknown",
+          toAddress: externalAddress,
+          amount: transferMode === "bulk" ? `${totalAmount.toFixed(4)}` : amountPerTx,
+          network: wallets.find(w => w.id === selectedWallet)?.network || "unknown",
+          estimatedTime: transferMode === "bulk" ? totalTime + 30 : 30,
+          gasEstimate: `~${estimatedGas.toFixed(6)}`,
+          totalCost: `${totalCost.toFixed(6)}`
+        }}
       />
     </Card>
   );

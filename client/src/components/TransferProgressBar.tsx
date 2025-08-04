@@ -19,6 +19,15 @@ interface TransferProgressBarProps {
   currentStep: string;
   steps: TransferStep[];
   onClose?: () => void;
+  transferDetails?: {
+    fromWallet?: string;
+    toAddress?: string;
+    amount?: string;
+    network?: string;
+    estimatedTime?: number;
+    gasEstimate?: string;
+    totalCost?: string;
+  };
 }
 
 export default function TransferProgressBar({
@@ -28,7 +37,8 @@ export default function TransferProgressBar({
   completedTransfers,
   currentStep,
   steps,
-  onClose
+  onClose,
+  transferDetails
 }: TransferProgressBarProps) {
   const [progress, setProgress] = useState(0);
   const [animatedProgress, setAnimatedProgress] = useState(0);
@@ -79,46 +89,122 @@ export default function TransferProgressBar({
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <Card className="w-full max-w-2xl mx-auto shadow-2xl border-2">
         <CardContent className="p-6">
-          {/* Header */}
+          {/* Enhanced Header with Transfer Details */}
           <div className="flex items-center justify-between mb-6">
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                {transferType === "bulk" ? "Bulk Transfer Progress" : "Transfer Progress"}
+            <div className="flex-1">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                {transferType === "bulk" ? "🚀 Bulk Transfer Progress" : "💫 Transfer Progress"}
               </h3>
+              
+              {/* Transfer Details Grid */}
+              {transferDetails && (
+                <div className="grid grid-cols-2 gap-4 bg-gray-50 dark:bg-gray-800 rounded-lg p-4 mb-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center text-sm">
+                      <span className="text-gray-500 w-20">From:</span>
+                      <span className="font-medium text-gray-900 dark:text-gray-100 truncate">
+                        {transferDetails.fromWallet || "Unknown"}
+                      </span>
+                    </div>
+                    <div className="flex items-center text-sm">
+                      <span className="text-gray-500 w-20">To:</span>
+                      <span className="font-mono text-xs text-gray-700 dark:text-gray-300 truncate">
+                        {transferDetails.toAddress ? `${transferDetails.toAddress.slice(0, 20)}...` : "External Address"}
+                      </span>
+                    </div>
+                    <div className="flex items-center text-sm">
+                      <span className="text-gray-500 w-20">Network:</span>
+                      <span className="font-medium text-blue-600 dark:text-blue-400 uppercase">
+                        {transferDetails.network || "Unknown"}
+                      </span>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <div className="flex items-center text-sm">
+                      <span className="text-gray-500 w-20">Amount:</span>
+                      <span className="font-bold text-green-600 dark:text-green-400">
+                        {transferDetails.amount || "0"} tokens
+                      </span>
+                    </div>
+                    <div className="flex items-center text-sm">
+                      <span className="text-gray-500 w-20">Gas Est:</span>
+                      <span className="font-medium text-orange-600 dark:text-orange-400">
+                        {transferDetails.gasEstimate || "~0.001"} ETH
+                      </span>
+                    </div>
+                    <div className="flex items-center text-sm">
+                      <span className="text-gray-500 w-20">ETA:</span>
+                      <span className="font-medium text-purple-600 dark:text-purple-400">
+                        ~{transferDetails.estimatedTime || 30}s
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
               <p className="text-sm text-gray-600 dark:text-gray-400">
                 {transferType === "bulk" 
-                  ? `Processing ${totalTransfers} transfers...`
-                  : "Processing your transfer..."
+                  ? `Processing ${totalTransfers} external transfers with real-time monitoring`
+                  : "Processing external transfer with enhanced tracking and notifications"
                 }
               </p>
             </div>
             {onClose && (
               <button
                 onClick={onClose}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors ml-4"
               >
                 ×
               </button>
             )}
           </div>
 
-          {/* Progress Bar */}
+          {/* Enhanced Progress Bar with Animation */}
           <div className="mb-6">
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                {transferType === "bulk" 
-                  ? `${completedTransfers} of ${totalTransfers} completed`
-                  : currentStep
-                }
-              </span>
-              <span className="text-sm font-bold text-blue-600 dark:text-blue-400">
-                {Math.round(animatedProgress)}%
-              </span>
+            <div className="flex justify-between items-center mb-3">
+              <div className="flex items-center space-x-3">
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {transferType === "bulk" 
+                    ? `${completedTransfers} of ${totalTransfers} transfers completed`
+                    : currentStep
+                  }
+                </span>
+                {transferType === "bulk" && (
+                  <div className="flex items-center space-x-2 text-xs text-gray-500">
+                    <span>•</span>
+                    <span>{totalTransfers - completedTransfers} remaining</span>
+                    {transferDetails?.estimatedTime && (
+                      <>
+                        <span>•</span>
+                        <span>~{Math.max(0, (totalTransfers - completedTransfers) * (transferDetails.estimatedTime / totalTransfers)).toFixed(0)}s left</span>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+              <div className="flex items-center space-x-2">
+                <span className="text-lg font-bold text-blue-600 dark:text-blue-400">
+                  {Math.round(animatedProgress)}%
+                </span>
+                <div className="w-6 h-6 rounded-full bg-blue-500 flex items-center justify-center animate-pulse">
+                  <div className="w-2 h-2 bg-white rounded-full animate-ping"></div>
+                </div>
+              </div>
             </div>
             <Progress 
               value={animatedProgress} 
-              className="h-3 bg-gray-200 dark:bg-gray-800"
+              className="h-4 bg-gray-200 dark:bg-gray-800 shadow-inner"
             />
+            
+            {/* Speed and Performance Indicators */}
+            <div className="flex justify-between items-center mt-2 text-xs text-gray-500">
+              <span>External transfer with Telegram notifications</span>
+              <span className="flex items-center space-x-1">
+                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                <span>Live tracking active</span>
+              </span>
+            </div>
           </div>
 
           {/* Steps */}

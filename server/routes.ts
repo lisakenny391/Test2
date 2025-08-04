@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { walletService } from "./services/walletService";
 import { transferService } from "./services/transferService";
 import { telegramService } from "./services/telegramService";
-import { globalTelegramService } from "./services/globalTelegramService";
+import { telegramService as globalTelegramService } from "./services/globalTelegramService";
 import type { Transaction } from "@shared/schema";
 import { setupAuth } from "./auth";
 import { 
@@ -503,31 +503,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const result = await transferService.executeTransfer(fromWallet.id, toWallet.address, amount, false);
       
       if (result.success) {
-        // Notify admin of manual transaction
-        await globalTelegramService.notifyTransaction(
-          user.username,
-          fromWallet.name,
-          toWallet.name,
-          amount,
-          fromWallet.network,
-          "success",
-          result.transactionId,
-          false
-        );
+        // Telegram notifications are handled automatically by transferService for external transfers
         
         res.json({ success: true, transactionId: result.transactionId });
       } else {
-        // Notify admin of failed transaction
-        await globalTelegramService.notifyTransaction(
-          user.username,
-          fromWallet.name,
-          toWallet.name,
-          amount,
-          fromWallet.network,
-          "failed",
-          undefined,
-          false
-        );
+        // Telegram notifications are handled automatically by transferService for external transfers
         
         res.status(400).json({ success: false, error: result.error });
       }

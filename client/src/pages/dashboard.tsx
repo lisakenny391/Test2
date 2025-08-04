@@ -18,6 +18,7 @@ import ExternalWalletTransfer from "@/components/ExternalWalletTransfer";
 import InternalNotificationSystem from "@/components/InternalNotificationSystem";
 import ConcurrentTransferMonitor from "@/components/ConcurrentTransferMonitor";
 import EnhancedTransactionNotification from "@/components/EnhancedTransactionNotification";
+import ExternalTransactionHistory from "@/components/ExternalTransactionHistory";
 import { web3Service } from "@/lib/web3";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -242,6 +243,11 @@ export default function Dashboard() {
             wallets={wallets || []} 
             config={config} 
           />
+        </div>
+        
+        {/* External Transaction History - Full width dedicated section */}
+        <div className="mt-8">
+          <ExternalTransactionHistory />
         </div>
       </div>
 

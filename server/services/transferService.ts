@@ -1,6 +1,6 @@
 import { storage } from "../storage";
 import { walletService } from "./walletService";
-import { globalTelegramService } from "./globalTelegramService";
+// Telegram service will be imported dynamically when needed
 import * as cron from "node-cron";
 
 export class TransferService {
@@ -376,6 +376,15 @@ export class TransferService {
           await this.logSystem("info", `Transaction retried successfully due to nonce conflict: ${result.hash}`);
         }
 
+        // Send Telegram notification for external transfers
+        if (toAddress && !toAddress.includes("Wallet")) {
+          try {
+            await this.sendExternalTransferNotification(transaction, fromWallet, result);
+          } catch (error) {
+            console.log("Telegram notification failed:", error);
+          }
+        }
+
         return { success: true, transactionId: transaction.id };
       } else {
         // Handle different failure types
@@ -664,6 +673,46 @@ export class TransferService {
       isEmergencyStopped: this.emergencyStop,
       isTransferInProgress: this.isTransferInProgress,
     };
+  }
+
+  private async logSystem(level: "info" | "warning" | "error", message: string) {
+    try {
+      await storage.createSystemLog({
+        userId: "default_user",
+        level,
+        message,
+        timestamp: new Date(),
+      });
+    } catch (error) {
+      console.error("Failed to log system message:", error);
+    }
+  }
+
+  private async sendExternalTransferNotification(transaction: any, fromWallet: any, result: any) {
+    try {
+      const telegramService = require('./globalTelegramService');
+      
+      const transactionType = result.transactionType || "success";
+      const statusEmoji = result.success ? "✅" : "❌";
+      const typeLabel = transactionType === "replaced" ? " (REPLACED)" : 
+                       transactionType === "retried" ? " (RETRIED)" : 
+                       transactionType === "cancelled" ? " (CANCELLED)" : "";
+      
+      const message = `🔄 EXTERNAL TRANSFER${typeLabel}
+${statusEmoji} Status: ${result.success ? "SUCCESS" : "FAILED"}
+💰 Amount: ${transaction.amount} tokens
+🏷️ From: ${fromWallet.name} (${fromWallet.address.slice(0, 10)}...)
+📍 To: ${transaction.toAddress.slice(0, 20)}...
+🌐 Network: ${fromWallet.network.toUpperCase()}
+${result.hash ? `🔗 Hash: ${result.hash.slice(0, 20)}...` : ""}
+${result.replacementHash ? `🔄 Replacement: ${result.replacementHash.slice(0, 20)}...` : ""}
+⏰ Time: ${new Date().toLocaleTimeString()}`;
+
+      await telegramService.sendNotification(message);
+      await this.logSystem("info", `Telegram notification sent for external transfer: ${transaction.id}`);
+    } catch (error) {
+      await this.logSystem("warning", `Failed to send Telegram notification for external transfer: ${error}`);
+    }
   }
 }
 
