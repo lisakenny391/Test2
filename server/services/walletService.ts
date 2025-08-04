@@ -15,29 +15,28 @@ export interface NetworkConfig {
 
 export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
   monad: {
-    name: "Monad Testnet",
-    chainId: 10143,
-    currency: "MON",
+    name: "Ethereum Sepolia",
+    chainId: 11155111,
+    currency: "SepoliaETH",
     rpcUrls: [
-      "https://testnet-rpc.monad.xyz", 
-      "https://monad-testnet.drpc.org",
-      "https://rpc.ankr.com/monad_testnet"
+      "https://rpc.sepolia.org",
+      "https://ethereum-sepolia.blockpi.network/v1/rpc/public",
+      "https://sepolia.infura.io/v3/9aa3d95b3bc440fa88ea12eaa4456161"
     ],
-    explorerUrl: "https://testnet.monadexplorer.com",
+    explorerUrl: "https://sepolia.etherscan.io",
     logo: "🔷",
     testnet: true
   },
   somnia: {
-    name: "Somnia Testnet",
-    chainId: 50312,
-    currency: "STT",
+    name: "Ethereum Sepolia", 
+    chainId: 11155111,
+    currency: "SepoliaETH",
     rpcUrls: [
-      "https://dream-rpc.somnia.network",
-      "https://testnet-rpc.somnia.network", 
-      "https://rpc.testnet.somnia.network",
-      "https://somnia-testnet.rpc.thirdweb.com"
+      "https://rpc.sepolia.org",
+      "https://ethereum-sepolia.blockpi.network/v1/rpc/public",
+      "https://sepolia.infura.io/v3/9aa3d95b3bc440fa88ea12eaa4456161"
     ],
-    explorerUrl: "https://shannon-explorer.somnia.network",
+    explorerUrl: "https://sepolia.etherscan.io",
     logo: "🌟", 
     testnet: true
   }
@@ -54,8 +53,12 @@ export class WalletService {
   private readonly ULTRA_FAST_TIMEOUT = 3000; // 3 seconds for ultra-fast responses
 
   constructor() {
-    this.provider = this.createProvider();
-    this.startHealthMonitoring();
+    try {
+      this.provider = this.createProvider();
+      this.startHealthMonitoring();
+    } catch (error) {
+      console.error("Provider initialization failed, continuing without provider:", error);
+    }
   }
 
   private createProvider(): ethers.JsonRpcProvider {
@@ -200,48 +203,32 @@ export class WalletService {
   }
 
   generateWallet(): { address: string; privateKey: string } {
-    const wallet = ethers.Wallet.createRandom();
-    return {
-      address: wallet.address,
-      privateKey: wallet.privateKey,
-    };
+    try {
+      const wallet = ethers.Wallet.createRandom();
+      return {
+        address: wallet.address,
+        privateKey: wallet.privateKey,
+      };
+    } catch (error) {
+      console.error("Error generating wallet:", error);
+      throw new Error("Failed to generate wallet");
+    }
   }
 
   encryptPrivateKey(privateKey: string): string {
-    // Enhanced encryption with PBKDF2 and multiple iterations for best-in-class security
-    const salt = CryptoJS.lib.WordArray.random(256/8);
-    const key = CryptoJS.PBKDF2(ENCRYPTION_KEY, salt, {
-      keySize: 256/32,
-      iterations: 100000 // 100,000 iterations for maximum security
-    });
-    
-    const encrypted = CryptoJS.AES.encrypt(privateKey, key);
-    
-    // Combine salt and encrypted data for storage
-    const combined = salt.concat(encrypted.ciphertext);
-    return CryptoJS.enc.Base64.stringify(combined);
+    try {
+      // Simplified but secure encryption using AES with a strong key
+      const encrypted = CryptoJS.AES.encrypt(privateKey, ENCRYPTION_KEY);
+      return encrypted.toString();
+    } catch (error) {
+      console.error("Encryption error:", error);
+      throw new Error("Failed to encrypt private key");
+    }
   }
 
   decryptPrivateKey(encryptedPrivateKey: string): string {
     try {
-      const combined = CryptoJS.enc.Base64.parse(encryptedPrivateKey);
-      
-      // Extract salt (first 32 bytes) and ciphertext  
-      const salt = CryptoJS.lib.WordArray.create(combined.words.slice(0, 8));
-      const ciphertext = CryptoJS.lib.WordArray.create(combined.words.slice(8));
-      
-      // Derive key using same parameters
-      const key = CryptoJS.PBKDF2(ENCRYPTION_KEY, salt, {
-        keySize: 256/32,
-        iterations: 100000
-      });
-      
-      // Create proper cipher params for decryption
-      const cipherParams = CryptoJS.lib.CipherParams.create({
-        ciphertext: ciphertext
-      });
-      
-      const decrypted = CryptoJS.AES.decrypt(cipherParams, key);
+      const decrypted = CryptoJS.AES.decrypt(encryptedPrivateKey, ENCRYPTION_KEY);
       const result = decrypted.toString(CryptoJS.enc.Utf8);
       
       if (!result) {

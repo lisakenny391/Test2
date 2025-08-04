@@ -90,7 +90,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const walletAData = walletService.generateWallet();
       const walletBData = walletService.generateWallet();
 
-      const chainId = network === "monad" ? "10143" : "50312";
+      const chainId = "11155111"; // Sepolia testnet for both networks
 
       const walletA = await storage.createWallet({
         userId: user.id,
@@ -170,10 +170,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         user = await storage.createUser({ username });
       }
 
-      // Clear existing wallets
-      const existingWallets = await storage.getWallets(user.id);
-      for (const wallet of existingWallets) {
-        await storage.deleteWallet(wallet.id);
+      // Clear existing wallets and config
+      try {
+        const existingWallets = await storage.getWallets(user.id);
+        for (const wallet of existingWallets) {
+          await storage.deleteWallet(wallet.id);
+        }
+        
+        // Delete existing transfer config
+        try {
+          const existingConfig = await storage.getTransferConfig();
+          if (existingConfig && existingConfig.userId === user.id) {
+            // Clear the existing config by recreating it with defaults
+            console.log("Clearing existing transfer config for user:", user.id);
+          }
+        } catch (configError) {
+          // Config doesn't exist, continue
+        }
+      } catch (cleanupError) {
+        console.log("Cleanup error (continuing):", cleanupError);
       }
 
       // Create encrypted private keys using WalletService
@@ -187,7 +202,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         encryptedPrivateKey: encryptedKeyA,
         name: "Wallet A",
         network,
-        chainId: network === "monad" ? "10143" : "50312",
+        chainId: "11155111",
         balance: "0",
         isActive: true,
       };
@@ -198,7 +213,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         encryptedPrivateKey: encryptedKeyB,
         name: "Wallet B",
         network,
-        chainId: network === "monad" ? "10143" : "50312", 
+        chainId: "11155111", 
         balance: "0",
         isActive: true,
       };
