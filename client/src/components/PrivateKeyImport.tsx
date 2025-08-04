@@ -44,7 +44,7 @@ export default function PrivateKeyImport() {
 
   const isPrivateKeyAValid = validatePrivateKey(privateKeyA);
   const isPrivateKeyBValid = validatePrivateKey(privateKeyB);
-  const areKeysIdentical = privateKeyA && privateKeyB && privateKeyA === privateKeyB;
+  // Note: Allow identical keys since both blockchains are Ethereum-compatible
 
   const importMutation = useMutation({
     mutationFn: async (data: ImportForm) => {
@@ -95,10 +95,6 @@ export default function PrivateKeyImport() {
     
     if (!isPrivateKeyBValid) {
       errors.push("Private Key B must be 64 hexadecimal characters");
-    }
-    
-    if (areKeysIdentical) {
-      errors.push("Private keys must be different");
     }
     
     if (errors.length > 0) {
@@ -211,9 +207,6 @@ export default function PrivateKeyImport() {
             {privateKeyB && !isPrivateKeyBValid && (
               <p className="text-red-400 text-xs">Must be exactly 64 hexadecimal characters</p>
             )}
-            {areKeysIdentical && (
-              <p className="text-red-400 text-xs">Private keys must be different</p>
-            )}
           </div>
 
           {/* Show Keys Toggle */}
@@ -264,7 +257,6 @@ export default function PrivateKeyImport() {
               importMutation.isPending || 
               !isPrivateKeyAValid || 
               !isPrivateKeyBValid || 
-              areKeysIdentical ||
               !selectedNetwork
             }
             className="w-full bg-green-600 hover:bg-green-700 text-white font-medium disabled:bg-gray-600 disabled:cursor-not-allowed"

@@ -33,8 +33,9 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
     currency: "STT",
     rpcUrls: [
       "https://dream-rpc.somnia.network",
-      "https://testnet-rpc.somnia.network",
-      "https://rpc.testnet.somnia.network"
+      "https://testnet-rpc.somnia.network", 
+      "https://rpc.testnet.somnia.network",
+      "https://somnia-testnet.rpc.thirdweb.com"
     ],
     explorerUrl: "https://shannon-explorer.somnia.network",
     logo: "🌟", 

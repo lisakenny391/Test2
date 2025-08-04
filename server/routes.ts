@@ -197,13 +197,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const testWalletA = new (await import("ethers")).ethers.Wallet(privateKeyA);
         const testWalletB = new (await import("ethers")).ethers.Wallet(privateKeyB);
         
-        // Verify addresses are different
-        if (testWalletA.address.toLowerCase() === testWalletB.address.toLowerCase()) {
-          return res.status(400).json({ 
-            message: "Both private keys generate identical wallet addresses",
-            hint: "Please provide two different private keys for Wallet A and Wallet B"
-          });
-        }
+        // Note: Both private keys can be the same since blockchains are Ethereum-compatible
+        // This allows users to use the same wallet on both networks if desired
 
         // Additional security check: Ensure both addresses are valid
         if (!ethers.isAddress(testWalletA.address) || !ethers.isAddress(testWalletB.address)) {
