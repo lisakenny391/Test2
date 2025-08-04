@@ -15,6 +15,7 @@ import NetworkSwitcher from "@/components/NetworkSwitcher";
 import UserMenu from "@/components/UserMenu";
 import RemainingTransactionsDisplay from "@/components/RemainingTransactionsDisplay";
 import ExternalWalletTransfer from "@/components/ExternalWalletTransfer";
+import InternalNotificationSystem from "@/components/InternalNotificationSystem";
 import { web3Service } from "@/lib/web3";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -222,6 +223,7 @@ export default function Dashboard() {
 
           {/* Right Column - Transaction History & Logs */}
           <div className="lg:col-span-1 space-y-6">
+            <InternalNotificationSystem />
             <TransactionHistory />
             <SystemLogs />
             <SecuritySettings />

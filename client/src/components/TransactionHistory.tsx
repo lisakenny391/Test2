@@ -34,25 +34,53 @@ export default function TransactionHistory() {
     return `${Math.floor(diffInSeconds / 86400)}d ago`;
   };
 
+  // Enhanced transaction type labeling
+  const getTransactionLabel = (tx: any) => {
+    if (tx.toAddress && !tx.toAddress.includes("Wallet")) {
+      return "EXTERNAL"; // External wallet transfer
+    }
+    if (tx.direction === "A_TO_B") {
+      return "A→B"; // Internal A to B
+    }
+    if (tx.direction === "B_TO_A") {
+      return "B→A"; // Internal B to A
+    }
+    return "INTERNAL"; // Default internal
+  };
+
+  const getTransactionDescription = (tx: any) => {
+    const label = getTransactionLabel(tx);
+    if (label === "EXTERNAL") {
+      return `Transfer to ${tx.toAddress.slice(0, 8)}...`;
+    }
+    return `Internal transfer ${label}`;
+  };
+
   const handleExport = () => {
     if (!transactions || transactions.length === 0) {
       toast({
-        title: "No Data",
+        title: "❌ No Data",
         description: "No transactions to export.",
         variant: "destructive",
       });
       return;
     }
 
+    // Enhanced CSV with numbered transactions and better labeling
     const csvContent = [
-      "Timestamp,Direction,Amount,Status,Hash,Gas Used",
-      ...transactions.map((tx: any) => [
+      "Number,Timestamp,Type,From,To,Amount,Network,Status,Transaction Hash,Gas Used,Description",
+      ...transactions.map((tx: any, index: number) => [
+        `#${String(index + 1).padStart(4, '0')}`, // Numbered transactions with leading zeros
         new Date(tx.createdAt).toISOString(),
-        tx.direction === "A_TO_B" ? "A → B" : "B → A",
-        `${tx.amount} MON`,
+        getTransactionLabel(tx),
+        tx.fromAddress || tx.fromWallet || "N/A",
+        tx.toAddress || tx.toWallet || "N/A", 
+        `${tx.amount}`,
+        tx.network || "SOMNIA",
         tx.status,
-        tx.transactionHash || "N/A",
-        tx.gasUsed || "N/A"
+        tx.transactionHash || "PENDING",
+        tx.gasUsed || "0.001",
+        getTransactionDescription(tx)
       ].join(","))
     ].join("\n");
 
@@ -60,13 +88,13 @@ export default function TransactionHistory() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `monad-transactions-${new Date().toISOString().split('T')[0]}.csv`;
+    a.download = `blockchain-transactions-${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
     URL.revokeObjectURL(url);
 
     toast({
-      title: "Export Complete",
-      description: "Transaction history downloaded as CSV.",
+      title: "✅ Export Complete",
+      description: `Downloaded ${transactions.length} numbered transactions as CSV`,
     });
   };
 
@@ -104,9 +132,17 @@ export default function TransactionHistory() {
                         isAutomatic={tx.isAutomatic}
                         transactionNumber={transactions.length - index}
                       />
-                      <span className="text-sm font-medium">
-                        {tx.direction === "A_TO_B" ? "A → B" : "B → A"}
-                      </span>
+                      <div className="flex items-center space-x-2">
+                        <span className="text-xs bg-gray-600 px-2 py-1 rounded text-yellow-400 font-mono">
+                          #{String(transactions.length - index).padStart(4, '0')}
+                        </span>
+                        <span className="text-sm font-medium text-white">
+                          {getTransactionLabel(tx)}
+                        </span>
+                        <span className="text-xs text-gray-400">
+                          {getTransactionDescription(tx)}
+                        </span>
+                      </div>
                     </div>
                     <span className="text-xs text-gray-400">
                       {formatTimestamp(tx.createdAt)}

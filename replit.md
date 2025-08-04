@@ -58,7 +58,9 @@ Default network: User switches between Monad and Somnia testnets as needed
 
 # Recent Changes (August 2025)
 
-## External Wallet Transfer Implementation (Latest - August 4, 2025)
+## Complete Platform Features Implementation (Latest - August 4, 2025)
+
+### External Wallet Transfer System
 - **Complete External Wallet Transfer System**: Implemented comprehensive external wallet transfer functionality
 - **Single and Bulk Transfer Modes**: Users can now send tokens to any external wallet address with two modes:
   - Single Transfer: Direct one-time transfers to external addresses
@@ -67,7 +69,33 @@ Default network: User switches between Monad and Somnia testnets as needed
 - **Real-time Validation**: Balance checks, address validation, and comprehensive error handling
 - **Always Visible Component**: External transfer interface is always available, with helpful messages when no wallets exist
 - **Enhanced API Endpoints**: Added `/api/transfers/execute` for single transfers alongside existing bulk transfer endpoint
-- **Telegram Integration**: External transfers trigger specialized Telegram notifications with transaction details
+
+### Enhanced Internal Notification System
+- **Comprehensive Internal Notifications**: Added dedicated internal notification system with different labels for:
+  - EXTERNAL transfers (to external wallet addresses)
+  - A→B INTERNAL transfers (between site wallets A to B)
+  - B→A INTERNAL transfers (between site wallets B to A)
+  - BULK transfers (multiple transaction batches)
+- **Smart Labeling**: Automatic detection and categorization of transaction types
+- **Real-time Updates**: Live notification feed with read/unread status tracking
+- **Admin Controls**: Show/hide and clear all functionality for notification management
+
+### Enhanced Transaction History & Download System
+- **Numbered Transaction System**: All transactions now have sequential numbers with leading zeros (#0001, #0002, etc.)
+- **Enhanced CSV Export**: Comprehensive downloadable transaction history with columns:
+  - Transaction Number, Timestamp, Type, From, To, Amount, Network, Status, Hash, Gas Used, Description
+- **Smart Transaction Labeling**: Detailed transaction descriptions and type categorization
+- **Always Available Download**: Export button always accessible with numbered transaction data
+- **Enhanced Display**: Transaction history shows numbered transactions with clear type labels
+
+### Enhanced Telegram Notifications
+- **Transfer Type Labels**: Telegram notifications now include specific labels:
+  - 🌍 EXTERNAL for external wallet transfers
+  - 📦 BULK for bulk transfer operations
+  - A→B INTERNAL / B→A INTERNAL for internal transfers
+  - 🔄 INTERNAL for general internal operations
+- **Transaction Numbering**: Telegram messages include formatted transaction numbers
+- **Ultra-fast Delivery**: process.nextTick() implementation for maximum notification speed
 
 ## Complete Telegram Notification Enhancement (August 3, 2025)
 - **Enhanced Telegram Notifications**: Fixed notification system to show real blockchain transaction hashes instead of internal database UUIDs
